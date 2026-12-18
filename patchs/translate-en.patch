@@ -1,5 +1,5 @@
 diff --git a/app/web/app.js b/app/web/app.js
-index a7cdca9..84098e3 100644
+index a7cdca9..683a2ab 100644
 --- a/app/web/app.js
 +++ b/app/web/app.js
 @@ -1,15 +1,15 @@
@@ -902,7 +902,8 @@ index a7cdca9..84098e3 100644
 +    title: "Link Download", desc: "Detect links from share text, check media info and download locally."
    },
    "link-convert": {
-     title: "链接转化", desc: "小红书（xiaohongshu.com / xhslink.com）与海外小红书（rednote.com）双向互转，支持短链展开、保留 xsec_token、多条批量转化及一键带入监控或下载。"
+-    title: "链接转化", desc: "小红书（xiaohongshu.com / xhslink.com）与海外小红书（rednote.com）双向互转，支持短链展开、保留 xsec_token、多条批量转化及一键带入监控或下载。"
++    title: "Link Convert", desc: "Two-way conversion between Xiaohongshu (xiaohongshu.com / xhslink.com) and RedNote (rednote.com). Supports short-link expansion, keeps xsec_token, batch conversion and one-click hand-off to monitoring or download."
    },
    notifications: {
 -    title: "通知渠道", desc: "配置飞书、钉钉、Bark、Telegram 与 Webhook，支持按事件订阅、发送前测试与推送记录追踪。"
@@ -1150,20 +1151,22 @@ index a7cdca9..84098e3 100644
 +    : PLATFORM === "youtube" ? "Video watch / Shorts / youtu.be or channel /@handle link"
 +    : "Video / account profile / full share text / ID";
    if ($("w-url")) $("w-url").placeholder = PLATFORM === "xhs"
-     ? "粘贴小红书/海外小红书链接、xhslink 短链或整段分享文案（自动转化并识别类型）"
+-    ? "粘贴小红书/海外小红书链接、xhslink 短链或整段分享文案（自动转化并识别类型）"
 -    : PLATFORM === "kuaishou" ? "直接粘贴整段快手分享文案，将自动提取作品或主页链接"
 -    : PLATFORM === "shipinhao" ? "粘贴 weixin.qq.com/sph/... 分享链、视频号作品链接、objectId 或 v2_...@finder"
 -    : PLATFORM === "tiktok" ? "直接粘贴整段 TikTok 分享文案，将自动提取视频或主页链接"
-+    : PLATFORM === "kuaishou" ? "Paste the entire Kuaishou share text directly; the post or profile link will be extracted automatically"
-+    : PLATFORM === "shipinhao" ? "Paste a weixin.qq.com/sph/... share link, WeChat Channels post link, objectId, or v2_...@finder"
-+    : PLATFORM === "tiktok" ? "Paste the entire TikTok share text directly; the video or profile link will be extracted automatically"
-     : PLATFORM === "rednote" ? "粘贴 rednote.com、xhslink 短链、小红书链接或 24 位 ID（自动转为海外小红书链接）"
+-    : PLATFORM === "rednote" ? "粘贴 rednote.com、xhslink 短链、小红书链接或 24 位 ID（自动转为海外小红书链接）"
 -    : PLATFORM === "bilibili" ? "直接粘贴整段哔哩哔哩分享文案、BV/av 号、opus 动态链接或 space 主页"
 -    : PLATFORM === "instagram" ? "粘贴 instagram.com/p/...、/reel/...、创作者主页链接或 @username"
 -    : PLATFORM === "twitter" ? "粘贴 x.com/.../status/...、创作者主页链接或 @username"
 -    : PLATFORM === "facebook" ? "粘贴 facebook.com 帖子/Reel/Watch 链接、fb.watch 短链、公共主页或群组链接"
 -    : PLATFORM === "youtube" ? "粘贴 youtube.com/watch?v=...、youtu.be/...、/shorts/... 或频道 /@handle 链接"
 -    : "直接粘贴整段抖音分享文案，将自动提取视频或主页链接";
++    ? "Paste a Xiaohongshu/RedNote link, xhslink short link or full share text (auto-converted and type detected)"
++    : PLATFORM === "kuaishou" ? "Paste the entire Kuaishou share text directly; the post or profile link will be extracted automatically"
++    : PLATFORM === "shipinhao" ? "Paste a weixin.qq.com/sph/... share link, WeChat Channels post link, objectId, or v2_...@finder"
++    : PLATFORM === "tiktok" ? "Paste the entire TikTok share text directly; the video or profile link will be extracted automatically"
++    : PLATFORM === "rednote" ? "Paste rednote.com, xhslink short link, Xiaohongshu link or 24-char ID (auto-converted to a RedNote link)"
 +    : PLATFORM === "bilibili" ? "Paste the whole Bilibili share text, BV/av ID, opus post link or space profile link directly"
 +    : PLATFORM === "instagram" ? "Paste instagram.com/p/..., /reel/..., a creator profile link or @username"
 +    : PLATFORM === "twitter" ? "Paste x.com/.../status/..., a creator profile link or @username"
@@ -1276,12 +1279,20 @@ index a7cdca9..84098e3 100644
    try {
      const accountId = accountSelectId && $(accountSelectId)?.value ? Number($(accountSelectId).value) : null;
      const result = await api("/api/targets/detect", {
-@@ -2592,7 +2592,7 @@ async function normalizePlatformShareTarget({
+@@ -2592,14 +2592,14 @@ async function normalizePlatformShareTarget({
      });
      if (seq !== SMART_TARGET_PARSE_SEQ[inputId]) return input.value.trim();
      if (result.mismatch) {
 -      const message = result.error || `识别到其他平台链接，与当前${smartTargetPlatformName(platform)}页面不匹配`;
 +      const message = result.error || `Detected a link from another platform, different from the current ${smartTargetPlatformName(platform)} Page mismatch`;
+       input.setAttribute("aria-invalid", "true");
+       setSmartTargetFeedback(feedbackId, message, "error");
+       if (showErrorToast) toast(message, "err");
+       return null;
+     }
+     if (result.convert_failed) {
+-      const message = result.error || "短链或跨平台链接转化失败，请粘贴展开后的完整链接重试";
++      const message = result.error || "Short-link or cross-platform conversion failed; please paste the expanded full link and retry";
        input.setAttribute("aria-invalid", "true");
        setSmartTargetFeedback(feedbackId, message, "error");
        if (showErrorToast) toast(message, "err");
@@ -1317,7 +1328,7 @@ index a7cdca9..84098e3 100644
            return username;
          }
        } catch (resolveErr) {
-@@ -2650,7 +2650,7 @@ async function normalizePlatformShareTarget({
+@@ -2650,11 +2650,11 @@ async function normalizePlatformShareTarget({
        }
      }
  
@@ -1325,7 +1336,13 @@ index a7cdca9..84098e3 100644
 +    // 2) Profile post monitor linkage: clear reminder and guidance when a single post link is pasted by mistake
      if (mode === "monitor") {
        if (detectedKind === "video" && !canExtractCreator) {
-         const prefix = convertedSummary ? `${convertedSummary}，但` : "";
+-        const prefix = convertedSummary ? `${convertedSummary}，但` : "";
+-        const msg = `${prefix}检测到${pfLabel}${kindLabel || "单条作品"}链接，不是创作者主页；主页作品监控请粘贴创作者主页链接（单条作品下载请用「链接下载」，单条评论请用「评论监控」）`;
++        const prefix = convertedSummary ? `${convertedSummary}, but ` : "";
++        const msg = `${prefix}Detected a ${pfLabel} ${kindLabel || "single work"} link, not a creator profile. For profile work monitoring, paste a creator profile link (use "Link Download" for a single work, "Comment Monitor" for single-work comments).`;
+         input.setAttribute("aria-invalid", "true");
+         setSmartTargetFeedback(feedbackId, msg, "error");
+         if (showErrorToast) toast(msg, "err", 5500);
 @@ -2663,7 +2663,7 @@ async function normalizePlatformShareTarget({
        if (detectedKind === "video" && canExtractCreator) {
          setSmartTargetFeedback(
@@ -1335,7 +1352,15 @@ index a7cdca9..84098e3 100644
            "success",
          );
          return candidate;
-@@ -2680,16 +2680,16 @@ async function normalizePlatformShareTarget({
+@@ -2673,23 +2673,23 @@ async function normalizePlatformShareTarget({
+           feedbackId,
+           convertedSummary
+             ? `${convertedSummary} ✓`
+-            : `${changed ? "已清洗文案并" : ""}识别为${pfLabel}${kindLabel || "创作者主页"} ✓`,
++            : `${changed ? "Cleaned the text and " : ""}detected as ${pfLabel} ${kindLabel || "creator profile"} ✓`,
+           "success",
+         );
+         return candidate;
        }
        if (!links.length) {
          if (platform === "shipinhao" && isChannelsCreatorId(raw)) {
@@ -1356,17 +1381,19 @@ index a7cdca9..84098e3 100644
      if (mode === "watch") {
        const wk = $("w-kind");
        if (wk && (detectedKind === "video" || detectedKind === "user")) {
-@@ -2697,8 +2697,8 @@ async function normalizePlatformShareTarget({
+@@ -2697,9 +2697,9 @@ async function normalizePlatformShareTarget({
          wk.value = detectedKind;
          wk._csSync?.();
          if (typeof applyWatchForm === "function") applyWatchForm(false);
 -        const optText = wk.selectedOptions?.[0]?.textContent || (detectedKind === "video" ? "单条作品" : "账号近期作品");
 -        const switchedHint = prevKind !== detectedKind ? `，已自动切换监控对象为「${optText}」` : `（${optText}）`;
+-        const leadText = convertedSummary || `已识别为${pfLabel}${kindLabel || (detectedKind === "video" ? "单条作品" : "创作者主页")}`;
 +        const optText = wk.selectedOptions?.[0]?.textContent || (detectedKind === "video" ? "Single post" : "Account’s recent posts");
 +        const switchedHint = prevKind !== detectedKind ? `, monitor target automatically switched to ${optText}”` : `(${optText})`;
-         const leadText = convertedSummary || `已识别为${pfLabel}${kindLabel || (detectedKind === "video" ? "单条作品" : "创作者主页")}`;
++        const leadText = convertedSummary || `Detected as ${pfLabel} ${kindLabel || (detectedKind === "video" ? "single work" : "creator profile")}`;
          setSmartTargetFeedback(
            feedbackId,
+           `${leadText}${switchedHint} ✓`,
 @@ -2708,16 +2708,16 @@ async function normalizePlatformShareTarget({
          return candidate;
        }
@@ -1549,10 +1576,12 @@ index a7cdca9..84098e3 100644
 -      ? "粘贴 https://space.bilibili.com/<mid> 空间主页链接、b23.tv 空间短链或填写数字 mid"
 +      ? "Paste a https://space.bilibili.com/<mid> homepage link, a b23.tv short link, or enter the numeric mid mid"
        : isRn
-       ? "粘贴 rednote.com、xhslink 短链、小红书主页链接或 24 位 user_id（自动转化）"
+-      ? "粘贴 rednote.com、xhslink 短链、小红书主页链接或 24 位 user_id（自动转化）"
++      ? "Paste rednote.com, xhslink short link, Xiaohongshu profile link or 24-char user_id (auto-converted)"
        : isXhs
-       ? "粘贴小红书/海外小红书主页链接、xhslink 短链或整段分享文案（自动转化）"
+-      ? "粘贴小红书/海外小红书主页链接、xhslink 短链或整段分享文案（自动转化）"
 -      : "直接粘贴整段抖音主页分享文案，将自动提取有效链接";
++      ? "Paste a Xiaohongshu/RedNote profile link, xhslink short link or full share text (auto-converted)"
 +      : "Paste the whole Douyin profile share text directly; valid links will be extracted automatically";
    if (parseButton) parseButton.classList.remove("hidden");
    applyMonitorDownloadLinkage();
@@ -9320,7 +9349,7 @@ index a7cdca9..84098e3 100644
    return platform === "wechat" ? "shipinhao" : platform;
  }
  
-@@ -12964,14 +12964,14 @@ function filterShareAccounts() {
+@@ -12964,20 +12964,20 @@ function filterShareAccounts() {
      : [];
    const platformLabel = PF_NAME[platform] || platform || "";
    const emptyLabel = !hasDetectedLink
@@ -9339,7 +9368,41 @@ index a7cdca9..84098e3 100644
      ).join("");
  
    if (rows.some(a => String(a.id) === old)) {
-@@ -13027,7 +13027,7 @@ function renderShareLinks(links) {
+     sel.value = old;
+   } else {
+-    // 已识别为具体平台且只有一个可用账号时直接选中，图文下载无需用户再手选；小红书/海外小红书互通时优先当前匹配平台。
++    // When a specific platform is detected and only one account is available, select it directly so image-post downloads need no manual pick; for Xiaohongshu/RedNote interop, prefer the matching platform.
+     const primaryActive = rows.filter(a => a.platform === platform && a.status !== "invalid");
+     const active = primaryActive.length ? primaryActive : rows.filter(a => a.status !== "invalid");
+     if (knownAccountPlatform && active.length === 1) sel.value = String(active[0].id);
+@@ -13003,7 +13003,7 @@ async function convertShareCandidateLink(index, targetPlatform, button = null) {
+       });
+       const item = Array.isArray(res?.items) ? res.items[0] : null;
+       if (!item || !item.ok || !item.converted_url) {
+-        throw new Error(item?.error || res?.error || "链接转化失败");
++        throw new Error(item?.error || res?.error || "Link conversion failed");
+       }
+       const ta = $("sd-text");
+       if (ta) {
+@@ -13011,13 +13011,13 @@ async function convertShareCandidateLink(index, targetPlatform, button = null) {
+         ta.value = cur.includes(link.url) ? cur.replace(link.url, item.converted_url) : item.converted_url;
+       }
+       await parseShareLinks(null, { quiet: true, skipAutoConvert: true });
+-      $("sd-msg").textContent = `${item.summary || "链接已转化"} ✓`;
+-      toast(item.summary || "链接已转化", "ok", 2200);
++      $("sd-msg").textContent = `${item.summary || "Link converted"} ✓`;
++      toast(item.summary || "Link converted", "ok", 2200);
+     } catch (e) {
+-      toast("转化失败：" + e.message, "err");
++      toast("Conversion failed: " + e.message, "err");
+     }
+   };
+-  return button ? await withBusy(button, "转化中", work) : await work();
++  return button ? await withBusy(button, "Converting", work) : await work();
+ }
+ 
+ function renderShareLinks(links) {
+@@ -13027,20 +13027,20 @@ function renderShareLinks(links) {
    filterShareAccounts();
    if (!SHARE_LINKS.length) {
      box.style.display = "block";
@@ -9348,6 +9411,21 @@ index a7cdca9..84098e3 100644
      return;
    }
    const labels = SHARE_LINKS.map((link, i) => {
+     const canSwap = link.platform === "xhs" || link.platform === "rednote";
+     const swapTarget = link.platform === "rednote" ? "xhs" : "rednote";
+-    const swapLabel = swapTarget === "rednote" ? "转为海外小红书" : "转为国内小红书";
++    const swapLabel = swapTarget === "rednote" ? "Convert to RedNote" : "Convert to Xiaohongshu";
+     return `
+     <label style="display:flex;align-items:flex-start;gap:8px;margin-top:8px;cursor:pointer">
+       <input type="radio" name="sd-link" value="${i}" ${i === SHARE_LINK_INDEX ? "checked" : ""}
+         onchange="setShareLinkIndex(this.value)" style="width:auto;margin-top:3px">
+       <span style="flex:1;min-width:0">
+         <span style="display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap">
+-          <b>${esc(link.platform === "generic" ? "通用站点" : (PF_NAME[link.platform] || link.platform))}</b>
++          <b>${esc(link.platform === "generic" ? "Generic site" : (PF_NAME[link.platform] || link.platform))}</b>
+           <span>· ${esc(link.host)}</span>
+           ${canSwap ? `<button type="button" class="ghost sm sd-convert-btn" onclick="event.preventDefault();event.stopPropagation();convertShareCandidateLink(${i}, '${swapTarget}', this)">${swapLabel}</button>` : ""}
+         </span>
 @@ -13050,9 +13050,9 @@ function renderShareLinks(links) {
    }).join("");
    box.style.display = "block";
@@ -9372,11 +9450,30 @@ index a7cdca9..84098e3 100644
    const work = async () => {
      try {
        let result = await api("/api/share-download/links", {
-@@ -13141,15 +13141,15 @@ async function parseShareLinks(button = null, options = {}) {
+@@ -13105,7 +13105,7 @@ async function parseShareLinks(button = null, options = {}) {
+         const siblingPf = activePf === "rednote" ? "xhs" : "rednote";
+         const convertible = result.links.filter(item => item.platform === siblingPf);
+         if (convertible.length) {
+-          $("sd-msg").textContent = `正在将链接自动转化为${PF_NAME[activePf]}标准链接…`;
++          $("sd-msg").textContent = `Auto-converting link to a standard ${PF_NAME[activePf]} link…`;
+           try {
+             const convRes = await api("/api/links/convert", {
+               method: "POST", headers: { "Content-Type": "application/json" },
+@@ -13133,23 +13133,23 @@ async function parseShareLinks(button = null, options = {}) {
+               });
+               convertedNote = okItems.length === 1
+                 ? `${okItems[0].summary} ✓`
+-                : `已自动转化 ${okItems.length} 条链接为${PF_NAME[activePf]}标准链接 ✓`;
++                : `Auto-converted ${okItems.length} link(s) to standard ${PF_NAME[activePf]} links ✓`;
+             }
+           } catch (convErr) {}
+         }
+       }
        SHARE_SOURCE = $("sd-text").value.trim();
        renderShareLinks(result.links);
-       $("sd-msg").textContent = convertedNote || (result.count ? `已自动识别 ${result.count} 条链接 ✓` : "未识别到链接");
+-      $("sd-msg").textContent = convertedNote || (result.count ? `已自动识别 ${result.count} 条链接 ✓` : "未识别到链接");
 -      if (!result.count && !quiet) toast("没有识别到 http(s) 链接", "err");
++      $("sd-msg").textContent = convertedNote || (result.count ? `Auto-detected ${result.count} link(s) ✓` : "No link detected");
 +      if (!result.count && !quiet) toast("No http(s) links recognized", "err");
        return result;
      } catch (e) {
@@ -11955,7 +12052,7 @@ index a7cdca9..84098e3 100644
    });
  }
  function hideCollectionComments() {
-@@ -16754,46 +16754,46 @@ function hideCollectionComments() {
+@@ -16754,114 +16754,114 @@ function hideCollectionComments() {
  }
  async function cancelCollection(jobId) {
    const btn = evtBtn();
@@ -12017,7 +12114,366 @@ index a7cdca9..84098e3 100644
      }
    });
  }
-@@ -17361,7 +17361,7 @@ function monitorNotifyRowBadge(item) {
+ 
+-// 12b-monitor-notify.js — 全平台监控任务统一通知渠道与通知内容数据配置组件（主页作品 / 评论 / 弹幕）。
++// 12b-monitor-notify.js — Unified notification channel and content-field configuration for all platform monitors (profile works / comments / danmaku).
+ const _MN_FALLBACK_SCHEMAS = {
+   monitor: {
+     kind: "monitor",
+-    label: "主页作品监控",
++    label: "Profile Work Monitor",
+     event_key: "new_work",
+-    event_label: "主页新作品",
++    event_label: "New profile work",
+     default_max_items: 6,
+     default_text_limit: 60,
+     default_fields: ["platform", "media_type", "work_desc", "metrics", "publish_time", "work_url"],
+     fields: [
+-      { key: "platform", label: "平台标签", desc: "标题显示平台名（如 [小红书]）", default: true },
+-      { key: "media_type", label: "作品类型", desc: "标注 [视频] 或 [图集]", default: true },
+-      { key: "work_desc", label: "作品标题/文案", desc: "作品描述正文摘要", default: true },
+-      { key: "work_id", label: "作品 ID", desc: "平台作品/笔记唯一编号", default: false },
+-      { key: "metrics", label: "互动数据", desc: "作品点赞数、评论数", default: true },
+-      { key: "publish_time", label: "发布时间", desc: "作品发布时间戳（北京时间）", default: true },
+-      { key: "duration", label: "视频时长", desc: "视频长度（秒/分秒）", default: false },
+-      { key: "work_url", label: "作品直达链接", desc: "附带渠道原生直达链接 /「查看详情」按钮（不重复拼接正文）", default: true },
+-      { key: "monitor_meta", label: "监控分组/标签", desc: "附带管理别名、分组与标签信息", default: false },
++      { key: "platform", label: "Platform tag", desc: "Show platform name in title (e.g. [Xiaohongshu])", default: true },
++      { key: "media_type", label: "Work type", desc: "Marks [Video] or [Gallery]", default: true },
++      { key: "work_desc", label: "Work title/caption", desc: "Summary of the work description", default: true },
++      { key: "work_id", label: "Work ID", desc: "Unique work/note ID on the platform", default: false },
++      { key: "metrics", label: "Engagement", desc: "Likes and comment counts", default: true },
++      { key: "publish_time", label: "Publish time", desc: "Publish timestamp (Beijing time)", default: true },
++      { key: "duration", label: "Video duration", desc: "Video length (sec / min:sec)", default: false },
++      { key: "work_url", label: "Work direct link", desc: "Attach the channel-native direct link / the View details button (not duplicated in the body)", default: true },
++      { key: "monitor_meta", label: "Monitor group/tags", desc: "Include alias, group and tag info", default: false },
+     ],
+   },
+   comment: {
+     kind: "comment",
+-    label: "评论监控",
++    label: "Comment Monitor",
+     event_key: "new_comment",
+-    event_label: "新评论提醒",
++    event_label: "New comment alert",
+     default_max_items: 6,
+     default_text_limit: 60,
+     default_fields: ["platform", "work_desc", "work_id", "user_nickname", "comment_text", "ip_label", "comment_time", "work_url"],
+     fields: [
+-      { key: "platform", label: "平台标签", desc: "标题显示平台名（如 [小红书]）", default: true },
+-      { key: "work_desc", label: "所属作品标题", desc: "展示产生新评论的作品/笔记标题", default: true },
+-      { key: "work_id", label: "所属作品 ID", desc: "展示作品/笔记编号", default: true },
+-      { key: "user_nickname", label: "评论人昵称", desc: "发表评论的用户名称", default: true },
+-      { key: "user_url", label: "评论人主页链接", desc: "附带评论发表者的主页直达链接（平台支持时显示）", default: false },
+-      { key: "comment_text", label: "评论正文", desc: "新评论具体内容", default: true },
+-      { key: "ip_label", label: "IP 属地", desc: "平台返回的评论用户地区标签", default: true },
+-      { key: "like_count", label: "评论点赞数", desc: "该条评论当前获赞数", default: false },
+-      { key: "comment_time", label: "评论时间", desc: "评论发表时间", default: true },
+-      { key: "reply_tag", label: "回复标识", desc: "标注主评论或二级回复", default: false },
+-      { key: "work_url", label: "作品直达链接", desc: "附带渠道原生直达链接 /「查看详情」按钮（不重复拼接正文）", default: true },
+-      { key: "monitor_meta", label: "监控分组/标签", desc: "附带管理别名、分组与标签信息", default: false },
++      { key: "platform", label: "Platform tag", desc: "Show platform name in title (e.g. [Xiaohongshu])", default: true },
++      { key: "work_desc", label: "Parent work title", desc: "Title of the work/note that received the new comment", default: true },
++      { key: "work_id", label: "Parent work ID", desc: "Show the work/note ID", default: true },
++      { key: "user_nickname", label: "Commenter nickname", desc: "Name of the user who commented", default: true },
++      { key: "user_url", label: "Commenter profile link", desc: "Attach a direct link to the commenter's profile (shown when supported)", default: false },
++      { key: "comment_text", label: "Comment text", desc: "Full content of the new comment", default: true },
++      { key: "ip_label", label: "IP location", desc: "Region label returned by the platform", default: true },
++      { key: "like_count", label: "Comment likes", desc: "Current like count of this comment", default: false },
++      { key: "comment_time", label: "Comment time", desc: "Time the comment was posted", default: true },
++      { key: "reply_tag", label: "Reply marker", desc: "Marks a top-level comment or a reply", default: false },
++      { key: "work_url", label: "Work direct link", desc: "Attach the channel-native direct link / the View details button (not duplicated in the body)", default: true },
++      { key: "monitor_meta", label: "Monitor group/tags", desc: "Include alias, group and tag info", default: false },
+     ],
+   },
+   danmaku: {
+     kind: "danmaku",
+-    label: "弹幕监控",
++    label: "Danmaku Monitor",
+     event_key: "new_danmaku",
+-    event_label: "新弹幕提醒",
++    event_label: "New danmaku alert",
+     default_max_items: 6,
+     default_text_limit: 60,
+     default_fields: ["platform", "work_desc", "video_time", "user_nickname", "danmaku_text", "work_url"],
+     fields: [
+-      { key: "platform", label: "平台标签", desc: "标题显示平台名（抖音 / 哔哩哔哩）", default: true },
+-      { key: "work_desc", label: "所属视频标题", desc: "产生新弹幕的视频标题", default: true },
+-      { key: "work_id", label: "所属视频 ID", desc: "视频 BV 号或作品 ID", default: false },
+-      { key: "video_time", label: "视频时间点", desc: "弹幕在播放进度条中的位置（如 01:25）", default: true },
+-      { key: "user_nickname", label: "发送人昵称", desc: "发送弹幕的用户名称", default: true },
+-      { key: "danmaku_text", label: "弹幕正文", desc: "弹幕内容", default: true },
+-      { key: "like_count", label: "弹幕点赞数", desc: "该条弹幕点赞数", default: false },
+-      { key: "send_time", label: "发送时间", desc: "弹幕发送时间戳", default: false },
+-      { key: "work_url", label: "视频直达链接", desc: "附带渠道原生直达链接 /「查看详情」按钮（不重复拼接正文）", default: true },
+-      { key: "monitor_meta", label: "监控分组/标签", desc: "附带管理别名、分组与标签信息", default: false },
++      { key: "platform", label: "Platform tag", desc: "Show platform name in title (Douyin / Bilibili)", default: true },
++      { key: "work_desc", label: "Parent video title", desc: "Title of the video with new danmaku", default: true },
++      { key: "work_id", label: "Parent video ID", desc: "Video BV ID or work ID", default: false },
++      { key: "video_time", label: "Video timestamp", desc: "Position on the progress bar (e.g. 01:25)", default: true },
++      { key: "user_nickname", label: "Sender nickname", desc: "Name of the danmaku sender", default: true },
++      { key: "danmaku_text", label: "Danmaku text", desc: "Danmaku content", default: true },
++      { key: "like_count", label: "Danmaku likes", desc: "Like count of this danmaku", default: false },
++      { key: "send_time", label: "Sent time", desc: "Danmaku sent timestamp", default: false },
++      { key: "work_url", label: "Video direct link", desc: "Attach the channel-native direct link / the View details button (not duplicated in the body)", default: true },
++      { key: "monitor_meta", label: "Monitor group/tags", desc: "Include alias, group and tag info", default: false },
+     ],
+   },
+ };
+@@ -16925,7 +16925,7 @@ async function ensureMonitorNotifyData(force = false) {
+ 
+ function _mnPreviewText(state) {
+   const pf = state.platform || (typeof PLATFORM !== "undefined" ? PLATFORM : "douyin");
+-  const pfLabel = (typeof PF_NAME !== "undefined" && PF_NAME[pf]) || pf || "平台";
++  const pfLabel = (typeof PF_NAME !== "undefined" && PF_NAME[pf]) || pf || "Platform";
+   const p = state.notify_payload;
+   const fset = new Set(p.fields || []);
+   const maxItems = Math.max(1, Math.min(20, Number(p.max_items || 6) || 6));
+@@ -16950,14 +16950,14 @@ function _mnPreviewText(state) {
+   })[pf] || "https://example.com/work/123";
+ 
+   const hasUrl = fset.has("work_url");
+-  const metaLine = fset.has("monitor_meta") ? "归类：别名 重点竞品 · 分组 核心盯盘 · 标签 高意向" : "";
++  const metaLine = fset.has("monitor_meta") ? "Category: alias Key competitor · group Core watch · tag High intent" : "";
+ 
+   if (state.kind === "monitor") {
+     const samples = [
+-      { mtype: "[视频]", desc: "春季新品实测分享，附避坑清单与选购建议", wid: "67a1b2c3", likes: "1.2万", comments: "328", dur: "1:42", pt: "12-17 10:30" },
+-      { mtype: "[图集]", desc: "2026 春季通勤穿搭 6 套实拍对比", wid: "67a1b2c4", likes: "3,420", comments: "89", dur: "", pt: "12-17 09:15" },
++      { mtype: "[Video]", desc: "Spring new-arrival review with pitfalls checklist and buying tips", wid: "67a1b2c3", likes: "12K", comments: "328", dur: "1:42", pt: "12-17 10:30" },
++      { mtype: "[Gallery]", desc: "2026 spring commute outfits: 6 looks compared", wid: "67a1b2c4", likes: "3,420", comments: "89", dur: "", pt: "12-17 09:15" },
+     ];
+-    const title = `${prefix}${pfTag}新作品 +${samples.length} · 示例博主`;
++    const title = `${prefix}${pfTag}New works +${samples.length} · Sample creator`;
+     const sections = [];
+     if (metaLine) sections.push(metaLine);
+     const shown = samples.slice(0, maxItems);
+@@ -16966,8 +16966,8 @@ function _mnPreviewText(state) {
+       if (fset.has("media_type")) headParts.push(s.mtype);
+       if (fset.has("work_desc")) headParts.push(trim(s.desc, p.text_limit));
+       const bits = [];
+-      if (fset.has("metrics")) { bits.push(`赞 ${s.likes}`); bits.push(`评 ${s.comments}`); }
+-      if (fset.has("duration") && s.dur) bits.push(`时长 ${s.dur}`);
++      if (fset.has("metrics")) { bits.push(`Likes ${s.likes}`); bits.push(`Comments ${s.comments}`); }
++      if (fset.has("duration") && s.dur) bits.push(`Duration ${s.dur}`);
+       if (fset.has("publish_time")) bits.push(s.pt);
+       if (fset.has("work_id")) bits.push(`ID ${s.wid}`);
+       const headline = headParts.join(" ").trim();
+@@ -16977,7 +16977,7 @@ function _mnPreviewText(state) {
+       else sections.push(`▸ ${s.wid}`);
+     }
+     if (samples.length > shown.length) {
+-      sections.push(`… 另有 ${samples.length - shown.length} 个未展开（共 ${samples.length} 个）`);
++      sections.push(`… ${samples.length - shown.length} more not shown (${samples.length} total)`);
+     }
+     return { title, body: sections.join("\n\n") || title, hasUrl, url: hasUrl ? sampleUrl : "" };
+   }
+@@ -16997,13 +16997,13 @@ function _mnPreviewText(state) {
+       shipinhao: "",
+     })[pf] ?? "https://example.com/user/sample";
+     const samples = [
+-      { reply: "[主评]", nick: "林小姐", ip: "上海", likes: "18", ct: "12-17 10:35", text: "请问这个在哪里买呀？有团购链接或者价格表吗，想入手！" },
+-      { reply: "[回复]", nick: "陈先生", ip: "广东", likes: "", ct: "12-17 10:32", text: "实测版型和面料都很舒服，已经回购第二件了" },
++      { reply: "[Top]", nick: "Ms. Lin", ip: "Shanghai", likes: "18", ct: "12-17 10:35", text: "Where can I buy this? Is there a group-buy link or price list? I want one!" },
++      { reply: "[Reply]", nick: "Mr. Chen", ip: "Guangdong", likes: "", ct: "12-17 10:32", text: "The fit and fabric are really comfortable; I've already bought a second one" },
+     ];
+     const totalCount = 3;
+-    const title = `${prefix}${pfTag}新评论 +${totalCount} · 示例博主`;
++    const title = `${prefix}${pfTag}New comments +${totalCount} · Sample creator`;
+     const headerLines = [];
+-    if (fset.has("work_desc")) headerLines.push(`作品：${trim("春季新品实测分享，附避坑清单与选购建议", Math.max(24, Math.min(48, p.text_limit)))}`);
++    if (fset.has("work_desc")) headerLines.push(`Work: ${trim("Spring new-arrival review with pitfalls checklist and buying tips", Math.max(24, Math.min(48, p.text_limit)))}`);
+     if (fset.has("work_id")) headerLines.push("ID：67a1b2c3d4e5f6a7b8c9d0e1");
+     if (metaLine) headerLines.push(metaLine);
+     const sections = [];
+@@ -17016,31 +17016,31 @@ function _mnPreviewText(state) {
+       const bits = [];
+       if (lead.length) bits.push(lead.join(" "));
+       if (fset.has("ip_label") && s.ip) bits.push(s.ip);
+-      if (fset.has("like_count") && s.likes) bits.push(`赞 ${s.likes}`);
++      if (fset.has("like_count") && s.likes) bits.push(`Likes ${s.likes}`);
+       if (fset.has("comment_time") && s.ct) bits.push(s.ct);
+       const metaHead = bits.join(" · ");
+       const txt = fset.has("comment_text") ? trim(s.text, p.text_limit) : "";
+-      let block = "▸ 新评论";
++      let block = "▸ New comment";
+       if (metaHead && txt) block = `▸ ${metaHead}\n${txt}`;
+       else if (txt) block = `▸ ${txt}`;
+       else if (metaHead) block = `▸ ${metaHead}`;
+-      if (fset.has("user_url") && sampleUserUrl) block += `\n主页：${sampleUserUrl}`;
++      if (fset.has("user_url") && sampleUserUrl) block += `\nProfile: ${sampleUserUrl}`;
+       sections.push(block);
+     }
+     const remaining = Math.max(0, totalCount - shown.length);
+     if (remaining > 0 && maxItems < totalCount) {
+-      sections.push(`… 另有 ${remaining} 条未展开（共 ${totalCount} 条）`);
++      sections.push(`… ${remaining} more not shown (${totalCount} total)`);
+     }
+     return { title, body: sections.join("\n\n") || title, hasUrl, url: hasUrl ? sampleUrl : "" };
+   }
+ 
+   const samples = [
+-    { stamp: "01:25", nick: "观众A", likes: "12", st: "12-17 10:36", text: "这段对比太真实了，求同款型号！" },
+-    { stamp: "03:40", nick: "观众B", likes: "", st: "12-17 10:38", text: "这个价位确实性价比拉满" },
++    { stamp: "01:25", nick: "Viewer A", likes: "12", st: "12-17 10:36", text: "This comparison is so real, what's the model?!" },
++    { stamp: "03:40", nick: "Viewer B", likes: "", st: "12-17 10:38", text: "Great value at this price" },
+   ];
+-  const title = `${prefix}${pfTag}新弹幕 +${samples.length} · 新品开箱实测`;
++  const title = `${prefix}${pfTag}New danmaku +${samples.length} · New product unboxing review`;
+   const headerLines = [];
+-  if (fset.has("work_desc")) headerLines.push(`视频：${trim("新品开箱完整实测", Math.max(24, Math.min(48, p.text_limit)))}`);
++  if (fset.has("work_desc")) headerLines.push(`Video: ${trim("Full new-product unboxing review", Math.max(24, Math.min(48, p.text_limit)))}`);
+   if (fset.has("work_id")) headerLines.push("ID：BV1xx411c7mD");
+   if (metaLine) headerLines.push(metaLine);
+   const sections = [];
+@@ -17050,17 +17050,17 @@ function _mnPreviewText(state) {
+     const bits = [];
+     if (fset.has("video_time")) bits.push(s.stamp);
+     if (fset.has("user_nickname")) bits.push(s.nick);
+-    if (fset.has("like_count") && s.likes) bits.push(`赞 ${s.likes}`);
++    if (fset.has("like_count") && s.likes) bits.push(`Likes ${s.likes}`);
+     if (fset.has("send_time") && s.st) bits.push(s.st);
+     const metaHead = bits.join(" · ");
+     const txt = fset.has("danmaku_text") ? trim(s.text, p.text_limit) : "";
+     if (metaHead && txt) sections.push(`▸ ${metaHead}\n${txt}`);
+     else if (txt) sections.push(`▸ ${txt}`);
+     else if (metaHead) sections.push(`▸ ${metaHead}`);
+-    else sections.push("▸ 新弹幕");
++    else sections.push("▸ New danmaku");
+   }
+   if (samples.length > shown.length) {
+-    sections.push(`… 另有 ${samples.length - shown.length} 条未展开（共 ${samples.length} 条）`);
++    sections.push(`… ${samples.length - shown.length} more not shown (${samples.length} total)`);
+   }
+   return { title, body: sections.join("\n\n") || title, hasUrl, url: hasUrl ? sampleUrl : "" };
+ }
+@@ -17082,16 +17082,16 @@ function _renderMonitorNotifyEditor(containerId) {
+   const selectedCh = new Set(state.notify_channel_ids || []);
+   const selectedFields = new Set(state.notify_payload.fields || []);
+   const preview = _mnPreviewText(state);
+-  const typeTag = { feishu: "飞书", dingtalk: "钉钉", bark: "Bark", telegram: "TG" };
++  const typeTag = { feishu: "Feishu", dingtalk: "DingTalk", bark: "Bark", telegram: "TG" };
+ 
+   const channelHtml = channels.length === 0
+-    ? `<div class="mn-empty-hint">尚未配置外部通知渠道（飞书 / 钉钉 / Bark / Telegram），请先前往「通知渠道」添加；未指定渠道时默认广播给所有订阅「${esc(schema.event_label)}」的渠道。</div>`
++    ? `<div class="mn-empty-hint">No external notification channels configured (Feishu / DingTalk / Bark / Telegram). Add one under "Notification Channels" first; if none is selected, alerts are broadcast to all channels subscribed to "${esc(schema.event_label)}".</div>`
+     : `<div class="gm-channel-chips">
+         ${channels.map(ch => {
+           const active = selectedCh.has(ch.id);
+           const tName = typeTag[ch.type] || ch.type || "";
+-          return `<button type="button" class="gm-pill sm${active ? " is-active" : ""}" data-mn-ch="${ch.id}"${!ch.enabled ? " disabled" : ""} title="${esc((ch.name || tName) + (ch.enabled ? "" : "（渠道已停用）"))}">
+-            ${ic(active ? "i-check" : "i-bell")}<span>${esc(ch.name || tName)}${!ch.enabled ? "（已停用）" : ""}</span>
++          return `<button type="button" class="gm-pill sm${active ? " is-active" : ""}" data-mn-ch="${ch.id}"${!ch.enabled ? " disabled" : ""} title="${esc((ch.name || tName) + (ch.enabled ? "" : " (channel disabled)"))}">
++            ${ic(active ? "i-check" : "i-bell")}<span>${esc(ch.name || tName)}${!ch.enabled ? " (disabled)" : ""}</span>
+           </button>`;
+         }).join("")}
+       </div>`;
+@@ -17109,53 +17109,53 @@ function _renderMonitorNotifyEditor(containerId) {
+     <label class="switch-row mn-switch">
+       <input type="checkbox" data-mn-enabled${enabledOn ? " checked" : ""}>
+       <span class="switch-copy">
+-        <b>有新数据入库时推送消息通知</b>
+-        <span>${enabledOn ? "关闭后仅静默入库记录，不触发外部渠道与 Webhook 推送" : "当前已关闭推送，仅在软件内静默记录数据"}</span>
++        <b>Push a notification when new data is stored</b>
++        <span>${enabledOn ? "When off, data is stored silently with no external channel or Webhook push" : "Push is currently off; data is only recorded silently in the app"}</span>
+       </span>
+     </label>
+     ${enabledOn ? `
+     <div class="mn-section">
+       <div class="mn-sec-head">
+-        <span class="mn-sec-title">指定通知渠道 <small>${selectedCh.size ? `已定向选择 ${selectedCh.size} 个渠道` : `不选则推送给所有订阅「${esc(schema.event_label)}」的已启用渠道`}</small></span>
++        <span class="mn-sec-title">Select notification channels <small>${selectedCh.size ? `${selectedCh.size} channel(s) selected` : `If none selected, push to all enabled channels subscribed to "${esc(schema.event_label)}"`}</small></span>
+         <div class="mn-sec-actions">
+-          ${selectedCh.size ? `<button type="button" class="ghost sm" data-mn-clear-ch>改为全部订阅</button>` : ""}
+-          <button type="button" class="ghost sm" data-mn-manage-ch>管理渠道</button>
++          ${selectedCh.size ? `<button type="button" class="ghost sm" data-mn-clear-ch>Use all subscribed</button>` : ""}
++          <button type="button" class="ghost sm" data-mn-manage-ch>Manage channels</button>
+         </div>
+       </div>
+       ${channelHtml}
+     </div>
+     <div class="mn-section">
+       <div class="mn-sec-head">
+-        <span class="mn-sec-title">通知内容数据信息 <small>自由勾选推送消息里携带的数据项（已选 ${selectedFields.size} 项）</small></span>
+-        <button type="button" class="ghost sm" data-mn-reset-payload>恢复默认</button>
++        <span class="mn-sec-title">Notification content fields <small>Choose which data fields to include in pushes (${selectedFields.size} selected)</small></span>
++        <button type="button" class="ghost sm" data-mn-reset-payload>Reset to default</button>
+       </div>
+       ${fieldsHtml}
+       <div class="form-grid cols-3 mn-payload-inputs">
+         <div class="form-field">
+-          <label for="${esc(containerId)}-prefix">自定义标题前缀（可选）</label>
+-          <input id="${esc(containerId)}-prefix" data-mn-prefix maxlength="40" value="${esc(state.notify_payload.title_prefix || "")}" placeholder="如：高意向线索 / 竞品监测">
++          <label for="${esc(containerId)}-prefix">Custom title prefix (optional)</label>
++          <input id="${esc(containerId)}-prefix" data-mn-prefix maxlength="40" value="${esc(state.notify_payload.title_prefix || "")}" placeholder="e.g. High-intent leads / Competitor watch">
+         </div>
+         <div class="form-field">
+-          <label for="${esc(containerId)}-max">单次最多展示条数</label>
++          <label for="${esc(containerId)}-max">Max items shown per push</label>
+           <input id="${esc(containerId)}-max" data-mn-max type="number" min="1" max="20" step="1" inputmode="numeric" value="${state.notify_payload.max_items}">
+-          <div class="field-help">1 ~ 20 条，超出自动汇总</div>
++          <div class="field-help">1–20 items; extras are summarized</div>
+         </div>
+         <div class="form-field">
+-          <label for="${esc(containerId)}-limit">单条文案字数上限</label>
++          <label for="${esc(containerId)}-limit">Max characters per item</label>
+           <input id="${esc(containerId)}-limit" data-mn-limit type="number" min="20" max="300" step="10" inputmode="numeric" value="${state.notify_payload.text_limit}">
+-          <div class="field-help">20 ~ 300 字，避免刷屏</div>
++          <div class="field-help">20–300 characters, to avoid spam</div>
+         </div>
+       </div>
+     </div>
+     <div class="mn-preview" aria-live="polite">
+       <div class="mn-preview-head">
+-        <span>${ic("i-eye")} 推送样式实时预览（与 Bark / 飞书 / 钉钉 / TG 实收一致）</span>
+-        ${preview.hasUrl ? `<span class="mn-preview-tag">${ic("i-link")} 底部附带直达跳转</span>` : `<span class="mn-preview-tag is-mut">不附带外链</span>`}
++        <span>${ic("i-eye")} Live push preview (matches what Bark / Feishu / DingTalk / TG receive)</span>
++        ${preview.hasUrl ? `<span class="mn-preview-tag">${ic("i-link")} Direct link at the bottom</span>` : `<span class="mn-preview-tag is-mut">No external link</span>`}
+       </div>
+       <div class="mn-preview-card">
+         <div class="mn-preview-title" data-mn-prev-title>${esc(preview.title)}</div>
+         <pre class="mn-preview-body" data-mn-prev-body>${esc(preview.body)}</pre>
+-        ${preview.hasUrl ? `<div class="mn-preview-link" data-mn-prev-link>${ic("i-link")}<span class="mn-preview-link-label">查看详情</span><span class="mn-preview-link-url">${esc(preview.url)}</span></div>` : ""}
++        ${preview.hasUrl ? `<div class="mn-preview-link" data-mn-prev-link>${ic("i-link")}<span class="mn-preview-link-label">View details</span><span class="mn-preview-link-url">${esc(preview.url)}</span></div>` : ""}
+       </div>
+     </div>` : ""}
+   </div>`;
+@@ -17194,7 +17194,7 @@ function _renderMonitorNotifyEditor(containerId) {
+       const cur = state.notify_payload.fields || [];
+       if (cur.includes(key)) {
+         if (cur.length <= 1) {
+-          toast("请至少保留一项通知内容数据字段", "err");
++          toast("Keep at least one notification content field", "err");
+           return;
+         }
+         state.notify_payload.fields = cur.filter(k => k !== key);
+@@ -17341,27 +17341,27 @@ function initInlineMonitorNotifyEditors() {
+ function monitorNotifyRowBadge(item) {
+   if (!item) return "";
+   if (item.notify_enabled === false) {
+-    return `<div class="mn-row-badge is-muted" title="已关闭此监控的消息通知，仅静默记录">${ic("i-bell")}<span>通知已关闭</span></div>`;
++    return `<div class="mn-row-badge is-muted" title="Notifications for this monitor are off; records are silent">${ic("i-bell")}<span>Notifications off</span></div>`;
+   }
+   const bound = Array.isArray(item.bound_channels) ? item.bound_channels : [];
+   const ids = Array.isArray(item.notify_channel_ids) ? item.notify_channel_ids : [];
+   const prefix = String(item.notify_payload?.title_prefix || "").trim();
+   if (bound.length > 0) {
+     const names = bound.slice(0, 2).map(c => c.name || c.type).join("、");
+-    const extra = bound.length > 2 ? ` 等 ${bound.length} 个` : "";
+-    const tip = bound.map(c => (c.name || c.type) + (c.enabled === false ? "(停用)" : "")).join("、");
+-    return `<div class="mn-row-badge is-targeted" title="定向推送渠道：${esc(tip)}">${ic("i-bell")}<span>推送：${esc(names)}${extra}${prefix ? ` · ${esc(prefix)}` : ""}</span></div>`;
++    const extra = bound.length > 2 ? ` and ${bound.length} total` : "";
++    const tip = bound.map(c => (c.name || c.type) + (c.enabled === false ? "(disabled)" : "")).join("、");
++    return `<div class="mn-row-badge is-targeted" title="Targeted channels: ${esc(tip)}">${ic("i-bell")}<span>Push: ${esc(names)}${extra}${prefix ? ` · ${esc(prefix)}` : ""}</span></div>`;
+   }
+   if (ids.length > 0) {
+-    return `<div class="mn-row-badge is-warn" title="指定的通知渠道可能已被删除，请点击「编辑」重新选择">${ic("i-bell")}<span>指定渠道已失效</span></div>`;
++    return `<div class="mn-row-badge is-warn" title="The selected channel may have been deleted; click "Edit" to choose again">${ic("i-bell")}<span>Selected channel invalid</span></div>`;
+   }
+   if (prefix) {
+-    return `<div class="mn-row-badge" title="全部订阅渠道 · 标题前缀：${esc(prefix)}">${ic("i-bell")}<span>前缀：${esc(prefix)}</span></div>`;
++    return `<div class="mn-row-badge" title="All subscribed channels · Title prefix: ${esc(prefix)}">${ic("i-bell")}<span>Prefix: ${esc(prefix)}</span></div>`;
+   }
    return "";
  }
  
@@ -12026,6 +12482,28 @@ index a7cdca9..84098e3 100644
  let _MON_BATCH_MODE = false;
  function toggleMonitorBatchMode(force) {
    _MON_BATCH_MODE = typeof force === "boolean" ? force : !_MON_BATCH_MODE;
+@@ -17372,17 +17372,17 @@ function toggleMonitorBatchMode(force) {
+   if (btn) {
+     btn.classList.toggle("is-active", _MON_BATCH_MODE);
+     const label = btn.querySelector("span");
+-    if (label) label.textContent = _MON_BATCH_MODE ? "返回单条输入" : "多行批量导入";
++    if (label) label.textContent = _MON_BATCH_MODE ? "Back to single input" : "Multi-line batch import";
+   }
+   if (aliasInput) {
+     aliasInput.disabled = _MON_BATCH_MODE;
+     if (_MON_BATCH_MODE) aliasInput.value = "";
+-    aliasInput.placeholder = _MON_BATCH_MODE ? "批量导入时跳过管理别名" : "如：体育主号";
++    aliasInput.placeholder = _MON_BATCH_MODE ? "Alias is skipped in batch import" : "e.g. Sports main account";
+   }
+   if (feedback) {
+     feedback.textContent = _MON_BATCH_MODE
+-      ? "每行一条创作者主页链接、分享文案或 ID（最多 100 条），共用下方账号、频率、下载与通知配置，重复项自动跳过"
+-      : "支持完整分享文案、主页长链、平台短链或用户 ID";
++      ? "One creator profile link, share text or ID per line (max 100). Account, frequency, download and notification settings below are shared; duplicates are skipped automatically"
++      : "Supports full share text, long profile links, platform short links or user IDs";
+   }
+   if (_MON_BATCH_MODE) $("t-urls-batch")?.focus();
+   else $("t-url")?.focus();
 @@ -17393,7 +17393,7 @@ async function addMonitor() {
    const platform = PLATFORM;
    const account = $("t-acc").value;
@@ -12035,7 +12513,47 @@ index a7cdca9..84098e3 100644
      return;
    }
    let interval;
-@@ -17465,13 +17465,13 @@ async function addMonitor() {
+@@ -17431,16 +17431,16 @@ async function addMonitor() {
+       ($("t-urls-batch")?.value || "").split(/\r?\n/).map(s => s.trim()).filter(Boolean)
+     )];
+     if (!rawLines.length) {
+-      toast("请在文本框内每行粘贴一个创作者主页链接、短链或 ID", "err");
++      toast("Paste one creator profile link, short link or ID per line in the text box", "err");
+       $("t-urls-batch")?.focus();
+       return;
+     }
+     if (rawLines.length > 100) {
+-      toast(`单次批量导入最多 100 条（当前 ${rawLines.length} 条），请分批提交`, "err");
++      toast(`Batch import is limited to 100 per run (currently ${rawLines.length}); please submit in batches`, "err");
+       return;
+     }
+-    $("add-msg").textContent = `正在批量解析 ${rawLines.length} 条主页目标…`;
+-    await withBusy(btn, "批量导入中", async () => {
++    $("add-msg").textContent = `Parsing ${rawLines.length} profile target(s)…`;
++    await withBusy(btn, "Importing", async () => {
+       try {
+         const r = await api("/api/monitors/batch", {
+           method: "POST", headers: { "Content-Type": "application/json" },
+@@ -17451,27 +17451,27 @@ async function addMonitor() {
+         const failed = Number(r.failed || 0);
+         const failedInputs = Array.isArray(r.errors) ? r.errors.map(e => e.input).filter(Boolean) : [];
+         if ($("t-urls-batch")) $("t-urls-batch").value = failed > 0 ? failedInputs.join("\n") : "";
+-        const summary = `新增 ${created} 条` + (dup ? `，跳过重复 ${dup} 条` : "") + (failed ? `，失败 ${failed} 条` : "");
++        const summary = `Added ${created}` + (dup ? `, skipped ${dup} duplicate(s)` : "") + (failed ? `, ${failed} failed` : "");
+         $("add-msg").textContent = summary;
+-        const firstErr = failed > 0 && r.errors?.[0]?.error ? `（首个失败原因：${r.errors[0].error}）` : "";
+-        toast(`批量导入完成：${summary}${firstErr}`, failed && !created ? "err" : (failed ? "info" : "ok"), failed ? 7000 : 4000);
++        const firstErr = failed > 0 && r.errors?.[0]?.error ? ` (first failure: ${r.errors[0].error})` : "";
++        toast(`Batch import complete: ${summary}${firstErr}`, failed && !created ? "err" : (failed ? "info" : "ok"), failed ? 7000 : 4000);
+         if (created > 0) globalThis.CreatorHubWorkbench?.completed?.("monitors");
+       } catch (e) {
+-        $("add-msg").textContent = "批量导入失败: " + e.message;
+-        toast("批量导入失败:" + e.message, "err");
++        $("add-msg").textContent = "Batch import failed: " + e.message;
++        toast("Batch import failed: " + e.message, "err");
+       }
+       refreshMonitors();
+     });
      return;
    }
  
@@ -12179,7 +12697,7 @@ index a7cdca9..84098e3 100644
      }
    };
    const value = await new Promise(res => {
-@@ -17653,55 +17653,55 @@ async function editMonitor(id) {
+@@ -17653,59 +17653,59 @@ async function editMonitor(id) {
      };
      $("ui-body").innerHTML = `
        <fieldset class="monitor-config-group">
@@ -12264,6 +12782,11 @@ index a7cdca9..84098e3 100644
            </div></div>
        </fieldset>
        <fieldset class="monitor-config-group">
+-        <legend>通知渠道与推送内容</legend>
++        <legend>Notification channels and content</legend>
+         <div id="em-notify-cfg"></div>
+       </fieldset>`;
+     mountMonitorNotifyEditor("em-notify-cfg", "monitor", item);
 @@ -17733,15 +17733,15 @@ async function editMonitor(id) {
        "em-max-scrolls", "em-max-items", "em-record-media"]
        .forEach(key => { const el = $(key); if (el) enhanceSelect(el); });
@@ -12327,6 +12850,88 @@ index a7cdca9..84098e3 100644
    const sa = $("mon-selall");
    if (sa) { sa.checked = allSel; sa.indeterminate = selectedInView > 0 && !allSel; sa.disabled = ids.length === 0; }
  }
+@@ -17815,8 +17815,8 @@ async function monBatchToggle(enabled) {
+   if (!selMon.size) return;
+   const ids = [...selMon];
+   const btn = evtBtn();
+-  const label = enabled ? "启用" : "暂停";
+-  await withBusy(btn, `${label}中`, async () => {
++  const label = enabled ? "Enable" : "Pause";
++  await withBusy(btn, `${label}…`, async () => {
+     try {
+       const r = await api("/api/monitors/batch-update", {
+         method: "POST", headers: { "Content-Type": "application/json" },
+@@ -17825,50 +17825,50 @@ async function monBatchToggle(enabled) {
+       const updated = Number(r.updated || 0);
+       const skipped = Number(r.skipped || 0);
+       const firstErr = skipped && r.errors?.[0]?.error ? `（${r.errors[0].error}）` : "";
+-      toast(`已批量${label} ${updated} 个主页监控` + (skipped ? `，跳过 ${skipped} 个${firstErr}` : ""), skipped && !updated ? "err" : "ok", skipped ? 6000 : 3500);
++      toast(`Batch ${label} applied to ${updated} profile monitor(s)` + (skipped ? `, skipped ${skipped}${firstErr}` : ""), skipped && !updated ? "err" : "ok", skipped ? 6000 : 3500);
+       await refreshMonitors();
+-    } catch (e) { toast(`批量${label}失败:` + e.message, "err"); }
++    } catch (e) { toast(`Batch ${label} failed: ` + e.message, "err"); }
+   });
+ }
+ async function monBatchReplaceAccount() {
+   if (!selMon.size) return;
+   if (PLATFORM === "shipinhao") {
+-    toast("视频号主页监控走本机微信通道，无需切换网页账号", "info");
++    toast("Channels profile monitoring uses the local WeChat channel; no web account switch needed", "info");
+     return;
+   }
+   const ids = [...selMon];
+   const required = MONITOR_ACCOUNT_REQUIRED.includes(PLATFORM);
+   const list = monitorAccounts(PLATFORM);
+   if (required && !list.length) {
+-    toast(`当前平台暂无可用的${PF_NAME[PLATFORM] || ""}账号，请先在「账号矩阵」中登录`, "err");
++    toast(`No ${PF_NAME[PLATFORM] || ""} account available on this platform; log in under "Account Matrix" first`, "err");
+     return;
+   }
+   const placeholder = required
+-    ? `请选择新的${PF_NAME[PLATFORM] || ""}账号`
+-    : "解绑账号（改为匿名抓取）";
++    ? `Select a new ${PF_NAME[PLATFORM] || ""} account`
++    : "Unbind account (switch to anonymous fetching)";
+   const value = await new Promise(res => {
+     _uiResolve = res; _uiCancelVal = null;
+     _uiGetVal = () => {
+       const raw = $("bm-account")?.value || "";
+       if (!raw) {
+-        if (required) uiEditorError("请先选择一个可用账号", "bm-account");
++        if (required) uiEditorError("Select an available account first", "bm-account");
+         return { clear_account: true };
+       }
+       return { account_id: +raw };
+     };
+     $("ui-body").innerHTML = `
+       <div>
+-        <label class="field" for="bm-account">为选中的 ${ids.length} 个主页作品监控更换抓取账号</label>
++        <label class="field" for="bm-account">Change the fetch account for ${ids.length} selected profile work monitor(s)</label>
+         <select id="bm-account">${accOptions(list, placeholder, { preferCrawler: true })}</select>
+-        <p class="field-help" style="margin-top:8px">更换后将按新账号执行后续轮询，已采作品与本地素材保持不变；若目标账号下已存在同一主页监控将自动跳过。</p>
++        <p class="field-help" style="margin-top:8px">Subsequent polls will use the new account; collected works and local media are kept. Monitors that already exist under the target account are skipped automatically.</p>
+       </div>`;
+     if (required && list.length) {
+       const preferred = list.find(a => String(a.account_role || "hybrid").toLowerCase() !== "publish") || list[0];
+       $("bm-account").value = String(preferred.id);
+     }
+     enhanceSelect($("bm-account"));
+-    _uiOpen("批量更换抓取账号", `将同时修改选中的 ${ids.length} 条主页作品监控的绑定账号。`, {
+-      okText: "确认换号", icon: "i-user",
++    _uiOpen("Batch change fetch account", `This will change the bound account of the ${ids.length} selected profile work monitor(s).`, {
++      okText: "Confirm change", icon: "i-user",
+       submit: payload => api("/api/monitors/batch-update", {
+         method: "POST", headers: { "Content-Type": "application/json" },
+         body: JSON.stringify({ ids, ...payload }),
+@@ -17879,7 +17879,7 @@ async function monBatchReplaceAccount() {
+   const updated = Number(value.updated || 0);
+   const skipped = Number(value.skipped || 0);
+   const firstErr = skipped && value.errors?.[0]?.error ? `（${value.errors[0].error}）` : "";
+-  toast(`已为 ${updated} 个主页监控更换账号` + (skipped ? `，跳过 ${skipped} 个${firstErr}` : ""), skipped && !updated ? "err" : "ok", skipped ? 6000 : 3500);
++  toast(`Changed account for ${updated} profile monitor(s)` + (skipped ? `, skipped ${skipped}${firstErr}` : ""), skipped && !updated ? "err" : "ok", skipped ? 6000 : 3500);
+   await refreshMonitors();
+ }
+ async function monBatchDelete() {
 @@ -17887,22 +17887,22 @@ async function monBatchDelete() {
    const ids = [...selMon];
    const btn = evtBtn();
@@ -12405,8 +13010,9 @@ index a7cdca9..84098e3 100644
      || Boolean(liveScan && ["queued", "running"].includes(liveScan.status));
    return `<tr${selected ? ' class="is-selected"' : ""}>
 -    <td class="task-check-cell"><label class="task-selection" title="选择此主页作品监控"><input type="checkbox" data-id="${t.id}" aria-label="选择主页作品监控 ${esc(plainLabel)}" onchange="monToggleOne(${t.id}, this.checked)"${selected ? " checked" : ""}></label></td>
+-    <td><div class="user-cell">${t.avatar ? `<img class="avatar" src="${esc(safeMediaUrl(t.avatar))}" alt="" referrerpolicy="no-referrer">` : `<span class="wb-avatar-fallback" style="width:30px;height:30px;flex:0 0 30px;font-size:13px;border-radius:50%" aria-hidden="true">${esc((plainLabel || "监").replace(/^#/, "").slice(0, 1))}</span>`}<div><span title="${esc(plainLabel)}">${label}</span>${t.alias ? `<div class="alias-line" title="${esc(t.alias)}">${esc(t.alias)}</div>` : ""}${accTag}${monitorNotifyRowBadge(t)}</div></div></td>
 +    <td class="task-check-cell"><label class="task-selection" title="Select this profile post monitor"><input type="checkbox" data-id="${t.id}" aria-label="Select profile post monitor ${esc(plainLabel)}" onchange="monToggleOne(${t.id}, this.checked)"${selected ? " checked" : ""}></label></td>
-     <td><div class="user-cell">${t.avatar ? `<img class="avatar" src="${esc(safeMediaUrl(t.avatar))}" alt="" referrerpolicy="no-referrer">` : `<span class="wb-avatar-fallback" style="width:30px;height:30px;flex:0 0 30px;font-size:13px;border-radius:50%" aria-hidden="true">${esc((plainLabel || "监").replace(/^#/, "").slice(0, 1))}</span>`}<div><span title="${esc(plainLabel)}">${label}</span>${t.alias ? `<div class="alias-line" title="${esc(t.alias)}">${esc(t.alias)}</div>` : ""}${accTag}${monitorNotifyRowBadge(t)}</div></div></td>
++    <td><div class="user-cell">${t.avatar ? `<img class="avatar" src="${esc(safeMediaUrl(t.avatar))}" alt="" referrerpolicy="no-referrer">` : `<span class="wb-avatar-fallback" style="width:30px;height:30px;flex:0 0 30px;font-size:13px;border-radius:50%" aria-hidden="true">${esc((plainLabel || "M").replace(/^#/, "").slice(0, 1))}</span>`}<div><span title="${esc(plainLabel)}">${label}</span>${t.alias ? `<div class="alias-line" title="${esc(t.alias)}">${esc(t.alias)}</div>` : ""}${accTag}${monitorNotifyRowBadge(t)}</div></div></td>
      <td>${metaChips(t)}</td>
 -    <td class="num"><button type="button" class="ghost sm monitor-record-link" data-monitor-records="${t.id}" onclick="showMonitorRecords(${t.id})">查看记录 <span>${t.content_count || 0}</span></button>
 -      ${t.content_count ? `<button type="button" class="ghost sm" onclick="openMediaLibrary('monitor',null,${t.id})" title="查看该监控的本地素材">任务素材</button>` : ""}</td>
@@ -12678,9 +13284,11 @@ index a7cdca9..84098e3 100644
  }
  async function commentBatchDelete() {
    if (!selComment.size) return;
-   if (!await uiConfirm({ title: "批量删除评论", message: `确认删除选中的 ${selComment.size} 条评论吗？已去重游标会保留，不会重复采集旧评论。`, okText: "删除", danger: true })) return;
-   try { const r = await api("/api/comments/batch-delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: [...selComment] }) }); toast(`已删除 ${r.deleted} 条评论（去重游标已保留）`, "ok"); selComment.clear(); refreshComments(); refreshWatches(); }
+-  if (!await uiConfirm({ title: "批量删除评论", message: `确认删除选中的 ${selComment.size} 条评论吗？已去重游标会保留，不会重复采集旧评论。`, okText: "删除", danger: true })) return;
+-  try { const r = await api("/api/comments/batch-delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: [...selComment] }) }); toast(`已删除 ${r.deleted} 条评论（去重游标已保留）`, "ok"); selComment.clear(); refreshComments(); refreshWatches(); }
 -  catch (e) { toast("批量删除失败:" + e.message, "err"); }
++  if (!await uiConfirm({ title: "Batch delete comments", message: `Delete the ${selComment.size} selected comment(s)? Dedup cursors are kept, so old comments will not be collected again.`, okText: "Delete", danger: true })) return;
++  try { const r = await api("/api/comments/batch-delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: [...selComment] }) }); toast(`Deleted ${r.deleted} comment(s) (dedup cursors kept)`, "ok"); selComment.clear(); refreshComments(); refreshWatches(); }
 +  catch (e) { toast("Bulk delete failed:" + e.message, "err"); }
  }
  
@@ -12951,12 +13559,14 @@ index a7cdca9..84098e3 100644
      return;
    }
    if (!TR_ALL_PRESETS.length) {
-@@ -18679,19 +18679,19 @@ async function batchExtractFromModule(sourceKind, idsIterable) {
+@@ -18678,20 +18678,20 @@ async function batchExtractFromModule(sourceKind, idsIterable) {
+   const presets = TR_ALL_PRESETS.length
      ? TR_ALL_PRESETS
      : [
-         { id: "raw_verbatim", name: "纯原文逐字稿（不改写）" },
+-        { id: "raw_verbatim", name: "纯原文逐字稿（不改写）" },
 -        { id: "clean_copy", name: "口播精校纯文案" },
 -        { id: "viral_breakdown", name: "爆款结构拆解" },
++        { id: "raw_verbatim", name: "Verbatim transcript (no rewrite)" },
 +        { id: "clean_copy", name: "Polished voiceover script" },
 +        { id: "viral_breakdown", name: "Viral structure breakdown" },
        ];
@@ -13338,7 +13948,7 @@ index a7cdca9..84098e3 100644
      }
    });
  }
-@@ -19443,25 +19443,25 @@ async function manageTranscriptPresets() {
+@@ -19443,27 +19443,27 @@ async function manageTranscriptPresets() {
      body.innerHTML = `
        <div class="stack" style="gap:12px">
          <div class="ac-section-box">
@@ -13371,8 +13981,11 @@ index a7cdca9..84098e3 100644
 +                <button type="button" class="ghost sm" data-tp-edit="${idx}">Edit</button>
 +                <button type="button" class="ghost sm danger" data-tp-del="${idx}">Delete</button>
                </div>
-             </li>`).join("")}</ul>` : `<div class="mut" style="font-size:12px">还没有自定义预设；内置的 ${builtins.length} 套预设（纯原文逐字稿 / 精校文案 / 爆款拆解）可直接选用。</div>`}
+-            </li>`).join("")}</ul>` : `<div class="mut" style="font-size:12px">还没有自定义预设；内置的 ${builtins.length} 套预设（纯原文逐字稿 / 精校文案 / 爆款拆解）可直接选用。</div>`}
++            </li>`).join("")}</ul>` : `<div class="mut" style="font-size:12px">No custom presets yet; the ${builtins.length} built-in presets (verbatim transcript / polished copy / viral breakdown) are ready to use.</div>`}
          </div>
+       </div>`;
+     if (editingIndex >= 0 && working[editingIndex]) {
 @@ -19476,8 +19476,8 @@ async function manageTranscriptPresets() {
      $("tp-add").onclick = () => {
        const name = ($("tp-name").value || "").trim();
@@ -13694,7 +14307,7 @@ index a7cdca9..84098e3 100644
    const isUserKind = item.kind === "user";
    const showProbe = item.platform === "douyin" && item.mode !== "creator";
    const value = await new Promise(res => {
-@@ -19893,33 +19893,33 @@ async function editDanmakuWatch(id) {
+@@ -19893,35 +19893,35 @@ async function editDanmakuWatch(id) {
        ...readMonitorNotifyEditor("edw-notify-cfg"),
      });
      $("ui-body").innerHTML = `
@@ -13743,8 +14356,11 @@ index a7cdca9..84098e3 100644
 +        <div><label class="field" for="edw-include">Include keywords</label><input id="edw-include" value="${esc((item.include_keywords || []).join(","))}" placeholder="Comma-separated; kept only if any one matches"></div>
 +        <div><label class="field" for="edw-exclude">Exclude keywords</label><input id="edw-exclude" value="${esc((item.exclude_keywords || []).join(","))}" placeholder="Comma-separated; discard if any item matches"></div>
        </fieldset>
-       <fieldset class="monitor-config-group"><legend>通知渠道与推送内容</legend>
+-      <fieldset class="monitor-config-group"><legend>通知渠道与推送内容</legend>
++      <fieldset class="monitor-config-group"><legend>Notification channels and content</legend>
          <div id="edw-notify-cfg"></div>
+       </fieldset>`;
+     mountMonitorNotifyEditor("edw-notify-cfg", "danmaku", item);
 @@ -19936,20 +19936,20 @@ async function editDanmakuWatch(id) {
      ["edw-interval", "edw-recent", "edw-days", "edw-depth", "edw-probe"].forEach(key => {
        const el = $(key); if (el && el._csSync) el._csSync();
@@ -13856,7 +14472,7 @@ index a7cdca9..84098e3 100644
    renderDanmakuPager(meta);
  }
  function danmakuPageCount() {
-@@ -20117,22 +20117,22 @@ function setDanmakuPageSize() {
+@@ -20117,52 +20117,52 @@ function setDanmakuPageSize() {
    refreshDanmaku();
  }
  async function deleteDanmaku(id) {
@@ -13888,6 +14504,74 @@ index a7cdca9..84098e3 100644
  let _WATCH_BATCH_MODE = false;
  function _formatCommentAgeBadge(mins) {
    const m = Number(mins || 0);
+   if (!Number.isFinite(m) || m <= 0) return "";
+-  if (m % 1440 === 0) return `${m / 1440}天内`;
+-  if (m % 60 === 0) return `${m / 60}小时内`;
+-  return `${m}分钟内`;
++  if (m % 1440 === 0) return `within ${m / 1440} day(s)`;
++  if (m % 60 === 0) return `within ${m / 60} hour(s)`;
++  return `within ${m} min`;
+ }
+ function _watchFilterSummaryHtml(w) {
+   const parts = [];
+-  if (w.baseline_only) parts.push("首扫基线");
++  if (w.baseline_only) parts.push("Baseline scan");
+   const ageText = _formatCommentAgeBadge(w.max_comment_age_minutes);
+   if (ageText) parts.push(ageText);
+-  if (w.comment_scope === "top_only") parts.push("仅主评");
+-  else if (w.comment_scope === "reply_only") parts.push("仅回复");
+-  if (w.exclude_author_self) parts.push("排作者");
++  if (w.comment_scope === "top_only") parts.push("Top-level only");
++  else if (w.comment_scope === "reply_only") parts.push("Replies only");
++  if (w.exclude_author_self) parts.push("Excl. author");
+   const inc = Array.isArray(w.include_keywords) ? w.include_keywords : [];
+   const exc = Array.isArray(w.exclude_keywords) ? w.exclude_keywords : [];
+-  if (inc.length) parts.push(`含词(${inc.length})`);
+-  if (exc.length) parts.push(`排词(${exc.length})`);
++  if (inc.length) parts.push(`Include(${inc.length})`);
++  if (exc.length) parts.push(`Exclude(${exc.length})`);
+   if (!parts.length) return "";
+   const fullTip = [
+-    w.baseline_only ? "首次扫描仅建立基线" : "",
+-    ageText ? `仅保留发表于 ${ageText} 的评论` : "",
+-    w.comment_scope === "top_only" ? "仅采集一级主评论" : (w.comment_scope === "reply_only" ? "仅采集二级回复" : ""),
+-    w.exclude_author_self ? "排除作者本人评论/回复" : "",
+-    inc.length ? `包含关键词：${inc.join("、")}` : "",
+-    exc.length ? `排除关键词：${exc.join("、")}` : "",
++    w.baseline_only ? "First scan only builds a baseline" : "",
++    ageText ? `Only keep comments posted ${ageText}` : "",
++    w.comment_scope === "top_only" ? "Collect top-level comments only" : (w.comment_scope === "reply_only" ? "Collect replies only" : ""),
++    w.exclude_author_self ? "Exclude the author's own comments/replies" : "",
++    inc.length ? `Include keywords: ${inc.join(", ")}` : "",
++    exc.length ? `Exclude keywords: ${exc.join(", ")}` : "",
+   ].filter(Boolean).join(" · ");
+-  return `<div class="mut" style="font-size:11px;margin-top:2px" title="${esc(fullTip)}">过滤：${esc(parts.join(" · "))}</div>`;
++  return `<div class="mut" style="font-size:11px;margin-top:2px" title="${esc(fullTip)}">Filters: ${esc(parts.join(" · "))}</div>`;
+ }
+ function toggleWatchBatchMode(force) {
+   _WATCH_BATCH_MODE = typeof force === "boolean" ? force : !_WATCH_BATCH_MODE;
+@@ -20173,17 +20173,17 @@ function toggleWatchBatchMode(force) {
+   if (btn) {
+     btn.classList.toggle("is-active", _WATCH_BATCH_MODE);
+     const label = btn.querySelector("span");
+-    if (label) label.textContent = _WATCH_BATCH_MODE ? "返回单条输入" : "多行批量导入";
++    if (label) label.textContent = _WATCH_BATCH_MODE ? "Back to single input" : "Multi-line batch import";
+   }
+   if (aliasInput) {
+     aliasInput.disabled = _WATCH_BATCH_MODE;
+     if (_WATCH_BATCH_MODE) aliasInput.value = "";
+-    aliasInput.placeholder = _WATCH_BATCH_MODE ? "批量导入时跳过管理别名" : "如：618活动评论";
++    aliasInput.placeholder = _WATCH_BATCH_MODE ? "Alias is skipped in batch import" : "e.g. 618 campaign comments";
+   }
+   if (feedback) {
+     feedback.textContent = _WATCH_BATCH_MODE
+-      ? "每行一条链接、分享文案或 ID（最多 100 条），共用下方账号、频率、过滤与通知配置，重复项自动跳过"
+-      : "支持完整分享文案、作品链接、创作者主页、平台短链或 ID";
++      ? "One link, share text or ID per line (max 100). Account, frequency, filter and notification settings below are shared; duplicates are skipped automatically"
++      : "Supports full share text, work links, creator profiles, platform short links or IDs";
+   }
+   if (_WATCH_BATCH_MODE) $("w-urls-batch")?.focus();
+   else $("w-url")?.focus();
 @@ -20204,13 +20204,13 @@ async function addWatch() {
    const kind = $("w-kind").value;
    const mode = PLATFORM === "douyin" && kind !== "video" ? $("w-mode").value : "public";
@@ -13906,7 +14590,47 @@ index a7cdca9..84098e3 100644
    }
    let intervalSeconds;
    try { intervalSeconds = monitorIntervalSeconds("w-interval"); }
-@@ -20268,13 +20268,13 @@ async function addWatch() {
+@@ -20222,16 +20222,16 @@ async function addWatch() {
+       ($("w-urls-batch")?.value || "").split(/\r?\n/).map(s => s.trim()).filter(Boolean)
+     )];
+     if (!rawLines.length) {
+-      toast("请在文本框内每行粘贴一个作品链接、主页链接或 ID", "err");
++      toast("Paste one work link, profile link or ID per line in the text box", "err");
+       $("w-urls-batch")?.focus();
+       return;
+     }
+     if (rawLines.length > 100) {
+-      toast(`单次批量导入最多 100 条（当前 ${rawLines.length} 条），请分批提交`, "err");
++      toast(`Batch import is limited to 100 per run (currently ${rawLines.length}); please submit in batches`, "err");
+       return;
+     }
+-    $("w-msg").textContent = `正在批量解析 ${rawLines.length} 条目标…`;
+-    await withBusy(btn, "批量导入中", async () => {
++    $("w-msg").textContent = `Parsing ${rawLines.length} target(s)…`;
++    await withBusy(btn, "Importing", async () => {
+       try {
+         const r = await api("/api/comment-watches/batch", {
+           method: "POST", headers: { "Content-Type": "application/json" },
+@@ -20254,27 +20254,27 @@ async function addWatch() {
+         const failed = Number(r.failed || 0);
+         const failedInputs = Array.isArray(r.errors) ? r.errors.map(e => e.input).filter(Boolean) : [];
+         if ($("w-urls-batch")) $("w-urls-batch").value = failed > 0 ? failedInputs.join("\n") : "";
+-        const summary = `新增 ${created} 条` + (dup ? `，跳过重复 ${dup} 条` : "") + (failed ? `，失败 ${failed} 条` : "");
++        const summary = `Added ${created}` + (dup ? `, skipped ${dup} duplicate(s)` : "") + (failed ? `, ${failed} failed` : "");
+         $("w-msg").textContent = summary;
+-        const firstErr = failed > 0 && r.errors?.[0]?.error ? `（首个失败原因：${r.errors[0].error}）` : "";
+-        toast(`批量导入完成：${summary}${firstErr}`, failed && !created ? "err" : (failed ? "info" : "ok"), failed ? 7000 : 4000);
++        const firstErr = failed > 0 && r.errors?.[0]?.error ? ` (first failure: ${r.errors[0].error})` : "";
++        toast(`Batch import complete: ${summary}${firstErr}`, failed && !created ? "err" : (failed ? "info" : "ok"), failed ? 7000 : 4000);
+         if (created > 0) globalThis.CreatorHubWorkbench?.completed?.("comments");
+       } catch (e) {
+-        $("w-msg").textContent = "批量导入失败: " + e.message;
+-        toast("批量导入失败:" + e.message, "err");
++        $("w-msg").textContent = "Batch import failed: " + e.message;
++        toast("Batch import failed: " + e.message, "err");
+       }
+       refreshWatches();
+     });
      return;
    }
  
@@ -13954,6 +14678,86 @@ index a7cdca9..84098e3 100644
    const sa = $("watch-selall");
    if (sa) { sa.checked = allSel; sa.indeterminate = selectedInView > 0 && !allSel; sa.disabled = ids.length === 0; }
  }
+@@ -20356,8 +20356,8 @@ async function watchBatchToggle(enabled) {
+   if (!selWatch.size) return;
+   const ids = [...selWatch];
+   const btn = evtBtn();
+-  const label = enabled ? "启用" : "暂停";
+-  await withBusy(btn, `${label}中`, async () => {
++  const label = enabled ? "Enable" : "Pause";
++  await withBusy(btn, `${label}…`, async () => {
+     try {
+       const r = await api("/api/comment-watches/batch-update", {
+         method: "POST", headers: { "Content-Type": "application/json" },
+@@ -20366,15 +20366,15 @@ async function watchBatchToggle(enabled) {
+       const updated = Number(r.updated || 0);
+       const skipped = Number(r.skipped || 0);
+       const firstErr = skipped && r.errors?.[0]?.error ? `（${r.errors[0].error}）` : "";
+-      toast(`已批量${label} ${updated} 个评论监控` + (skipped ? `，跳过 ${skipped} 个${firstErr}` : ""), skipped && !updated ? "err" : "ok", skipped ? 6000 : 3500);
++      toast(`Batch ${label} applied to ${updated} comment monitor(s)` + (skipped ? `, skipped ${skipped}${firstErr}` : ""), skipped && !updated ? "err" : "ok", skipped ? 6000 : 3500);
+       await refreshWatches();
+-    } catch (e) { toast(`批量${label}失败:` + e.message, "err"); }
++    } catch (e) { toast(`Batch ${label} failed: ` + e.message, "err"); }
+   });
+ }
+ async function watchBatchReplaceAccount() {
+   if (!selWatch.size) return;
+   if (PLATFORM === "shipinhao") {
+-    toast("视频号评论监控走本机微信通道，无需切换网页账号", "info");
++    toast("Channels comment monitoring uses the local WeChat channel; no web account switch needed", "info");
+     return;
+   }
+   const ids = [...selWatch];
+@@ -20388,32 +20388,32 @@ async function watchBatchReplaceAccount() {
+     ? allActive.filter(a => a.has_creator)
+     : _preferCrawlAccounts(allActive.filter(a => hasCreator || String(a.account_role || "hybrid").toLowerCase() !== "publish"));
+   if (required && !list.length) {
+-    toast(`当前平台暂无可用的${allCreator ? "创作者" : "采集/混合"}账号，请先在「账号矩阵」中登录`, "err");
++    toast(`No ${allCreator ? "creator" : "collection/hybrid"} account available on this platform; log in under "Account Matrix" first`, "err");
+     return;
+   }
+   const placeholder = required
+-    ? `请选择新的${PF_NAME[PLATFORM] || ""}账号`
+-    : "解绑账号（改为匿名公开抓取）";
++    ? `Select a new ${PF_NAME[PLATFORM] || ""} account`
++    : "Unbind account (switch to anonymous public fetching)";
+   const value = await new Promise(res => {
+     _uiResolve = res; _uiCancelVal = null;
+     _uiGetVal = () => {
+       const raw = $("bw-account")?.value || "";
+       if (!raw) {
+-        if (required) uiEditorError("请先选择一个可用账号", "bw-account");
++        if (required) uiEditorError("Select an available account first", "bw-account");
+         return { clear_account: true };
+       }
+       return { account_id: +raw };
+     };
+     $("ui-body").innerHTML = `
+       <div>
+-        <label class="field" for="bw-account">为选中的 ${ids.length} 个评论监控更换抓取账号</label>
++        <label class="field" for="bw-account">Change the fetch account for ${ids.length} selected comment monitor(s)</label>
+         <select id="bw-account">${accOptions(list, placeholder, { preferCrawler: !allCreator })}</select>
+-        <p class="field-help" style="margin-top:8px">更换后将立即按新账号执行后续轮询，历史评论记录与去重游标完整保留。</p>
++        <p class="field-help" style="margin-top:8px">Subsequent polls will use the new account immediately; comment history and dedup cursors are fully kept.</p>
+       </div>`;
+     if (required && list.length) $("bw-account").value = String(list[0].id);
+     enhanceSelect($("bw-account"));
+-    _uiOpen("批量更换抓取账号", `将同时修改选中的 ${ids.length} 条评论监控的绑定账号。`, {
+-      okText: "确认换号", icon: "i-user",
++    _uiOpen("Batch change fetch account", `This will change the bound account of the ${ids.length} selected comment monitor(s).`, {
++      okText: "Confirm change", icon: "i-user",
+       submit: payload => api("/api/comment-watches/batch-update", {
+         method: "POST", headers: { "Content-Type": "application/json" },
+         body: JSON.stringify({ ids, ...payload }),
+@@ -20424,7 +20424,7 @@ async function watchBatchReplaceAccount() {
+   const updated = Number(value.updated || 0);
+   const skipped = Number(value.skipped || 0);
+   const firstErr = skipped && value.errors?.[0]?.error ? `（${value.errors[0].error}）` : "";
+-  toast(`已为 ${updated} 个评论监控更换账号` + (skipped ? `，跳过 ${skipped} 个${firstErr}` : ""), skipped && !updated ? "err" : "ok", skipped ? 6000 : 3500);
++  toast(`Changed account for ${updated} comment monitor(s)` + (skipped ? `, skipped ${skipped}${firstErr}` : ""), skipped && !updated ? "err" : "ok", skipped ? 6000 : 3500);
+   await refreshWatches();
+ }
+ async function watchBatchDelete() {
 @@ -20432,46 +20432,46 @@ async function watchBatchDelete() {
    const ids = [...selWatch];
    const btn = evtBtn();
@@ -13993,8 +14797,9 @@ index a7cdca9..84098e3 100644
    const selected = selWatch.has(w.id);
    return `<tr${selected ? ' class="is-selected"' : ""}>
 -    <td class="task-check-cell"><label class="task-selection" title="选择此评论监控"><input type="checkbox" data-id="${w.id}" aria-label="选择评论监控 ${base}" onchange="watchToggleOne(${w.id}, this.checked)"${selected ? " checked" : ""}></label></td>
+-    <td><div class="user-cell">${w.avatar ? `<img class="avatar" src="${esc(safeMediaUrl(w.avatar))}" referrerpolicy="no-referrer">` : `<span class="wb-avatar-fallback" style="width:30px;height:30px;flex:0 0 30px;font-size:13px;border-radius:50%" aria-hidden="true">${esc((watchBaseName(w) || "评").slice(0, 1))}</span>`}<div><span title="${base}">${base}</span>${w.alias ? `<div class="alias-line" title="${esc(w.alias)}">${esc(w.alias)}</div>` : ""}${accTag}${_watchFilterSummaryHtml(w)}${monitorNotifyRowBadge(w)}</div></div></td>
 +    <td class="task-check-cell"><label class="task-selection" title="Select this comment monitor"><input type="checkbox" data-id="${w.id}" aria-label="Select comment monitor ${base}" onchange="watchToggleOne(${w.id}, this.checked)"${selected ? " checked" : ""}></label></td>
-     <td><div class="user-cell">${w.avatar ? `<img class="avatar" src="${esc(safeMediaUrl(w.avatar))}" referrerpolicy="no-referrer">` : `<span class="wb-avatar-fallback" style="width:30px;height:30px;flex:0 0 30px;font-size:13px;border-radius:50%" aria-hidden="true">${esc((watchBaseName(w) || "评").slice(0, 1))}</span>`}<div><span title="${base}">${base}</span>${w.alias ? `<div class="alias-line" title="${esc(w.alias)}">${esc(w.alias)}</div>` : ""}${accTag}${_watchFilterSummaryHtml(w)}${monitorNotifyRowBadge(w)}</div></div></td>
++    <td><div class="user-cell">${w.avatar ? `<img class="avatar" src="${esc(safeMediaUrl(w.avatar))}" referrerpolicy="no-referrer">` : `<span class="wb-avatar-fallback" style="width:30px;height:30px;flex:0 0 30px;font-size:13px;border-radius:50%" aria-hidden="true">${esc((watchBaseName(w) || "C").slice(0, 1))}</span>`}<div><span title="${base}">${base}</span>${w.alias ? `<div class="alias-line" title="${esc(w.alias)}">${esc(w.alias)}</div>` : ""}${accTag}${_watchFilterSummaryHtml(w)}${monitorNotifyRowBadge(w)}</div></div></td>
      <td>${metaChips(w)}</td>
      <td>${kindLabel} · <span class="mut">${srcLabel}</span></td>
 -    <td class="num"><button type="button" class="ghost sm monitor-record-link" data-comment-records="${w.id}" onclick="showWatchRecords('comment',${w.id})">查看记录 <span>${fmtNum(w.comment_count || 0)}</span></button></td>
@@ -14027,7 +14832,7 @@ index a7cdca9..84098e3 100644
    updateWatchSelBar();
  }
  async function refreshWatches() {
-@@ -20510,23 +20510,23 @@ async function editWatchMeta(id) {
+@@ -20510,29 +20510,29 @@ async function editWatchMeta(id) {
      const creatorOnly = canCreator && modeVal === "creator";
      const list = creatorOnly ? allAccounts.filter(a => a.has_creator) : _preferCrawlAccounts(allAccounts);
      const ph = creatorOnly
@@ -14058,8 +14863,18 @@ index a7cdca9..84098e3 100644
 +    [12, "Deep collection"], [20, "Max capture"],
    ]);
    const ageOptions = numericSelectOptions(item.max_comment_age_minutes || 0, [
-     [0, "不限时间"], [15, "仅保留 15 分钟内"], [30, "仅保留 30 分钟内"],
-@@ -20557,30 +20557,30 @@ async function editWatchMeta(id) {
+-    [0, "不限时间"], [15, "仅保留 15 分钟内"], [30, "仅保留 30 分钟内"],
+-    [60, "仅保留 1 小时内"], [180, "仅保留 3 小时内"], [360, "仅保留 6 小时内"],
+-    [1440, "仅保留 24 小时内"], [4320, "仅保留 3 天内"], [10080, "仅保留 7 天内"],
+-  ], " 分钟内");
++    [0, "No time limit"], [15, "Keep only last 15 min"], [30, "Keep only last 30 min"],
++    [60, "Keep only last 1 hour"], [180, "Keep only last 3 hours"], [360, "Keep only last 6 hours"],
++    [1440, "Keep only last 24 hours"], [4320, "Keep only last 3 days"], [10080, "Keep only last 7 days"],
++  ], " min");
+   const value = await new Promise(res => {
+     _uiResolve = res; _uiCancelVal = null;
+     _uiGetVal = () => ({
+@@ -20557,55 +20557,55 @@ async function editWatchMeta(id) {
      });
      $("ui-body").innerHTML = `
        <fieldset class="monitor-config-group">
@@ -14103,6 +14918,43 @@ index a7cdca9..84098e3 100644
            <select id="ew-depth">${depthOptions}</select></div>`}
        </fieldset>
        <fieldset class="monitor-config-group">
+-        <legend>评论过滤与基线策略</legend>
++        <legend>Comment filters and baseline strategy</legend>
+         <div class="form-grid cols-auto">
+-          <div><label class="field" for="ew-baseline-only">首次扫描策略</label>
+-            <select id="ew-baseline-only"><option value="0">入库历史评论（默认）</option><option value="1">仅建立基线（不入库旧评）</option></select></div>
+-          <div><label class="field" for="ew-max-age">评论发表时效</label>
++          <div><label class="field" for="ew-baseline-only">First-scan strategy</label>
++            <select id="ew-baseline-only"><option value="0">Store historical comments (default)</option><option value="1">Baseline only (don't store old comments)</option></select></div>
++          <div><label class="field" for="ew-max-age">Comment age limit</label>
+             <select id="ew-max-age">${ageOptions}</select></div>
+-          <div><label class="field" for="ew-comment-scope">评论层级</label>
+-            <select id="ew-comment-scope"><option value="all">全部（主评 + 回复）</option><option value="top_only">仅一级主评论</option><option value="reply_only">仅二级回复</option></select></div>
++          <div><label class="field" for="ew-comment-scope">Comment level</label>
++            <select id="ew-comment-scope"><option value="all">All (top-level + replies)</option><option value="top_only">Top-level only</option><option value="reply_only">Replies only</option></select></div>
+         </div>
+         <label class="switch-row" for="ew-exclude-author" style="margin:10px 0">
+           <input type="checkbox" id="ew-exclude-author"${item.exclude_author_self ? " checked" : ""}>
+-          <span class="switch-copy"><b>排除作者本人评论/回复</b><span>自动忽略创作者自己在评论区发表的评论或回复。</span></span>
++          <span class="switch-copy"><b>Exclude the author's own comments/replies</b><span>Automatically ignore comments or replies posted by the creator in the comment section.</span></span>
+         </label>
+         <div class="row">
+-          <div><label class="field" for="ew-include-keywords">必须包含关键词</label>
+-            <input id="ew-include-keywords" maxlength="600" value="${esc((item.include_keywords || []).join(", "))}" placeholder="逗号分隔，命中任一项才保留"></div>
+-          <div><label class="field" for="ew-exclude-keywords">排除关键词</label>
+-            <input id="ew-exclude-keywords" maxlength="600" value="${esc((item.exclude_keywords || []).join(", "))}" placeholder="逗号分隔，命中任一项则忽略"></div>
++          <div><label class="field" for="ew-include-keywords">Must-include keywords</label>
++            <input id="ew-include-keywords" maxlength="600" value="${esc((item.include_keywords || []).join(", "))}" placeholder="Comma-separated; keep only if any matches"></div>
++          <div><label class="field" for="ew-exclude-keywords">Exclude keywords</label>
++            <input id="ew-exclude-keywords" maxlength="600" value="${esc((item.exclude_keywords || []).join(", "))}" placeholder="Comma-separated; ignore if any matches"></div>
+         </div>
+       </fieldset>
+       <fieldset class="monitor-config-group">
+-        <legend>通知渠道与推送内容</legend>
++        <legend>Notification channels and content</legend>
+         <div id="ew-notify-cfg"></div>
+       </fieldset>`;
+     mountMonitorNotifyEditor("ew-notify-cfg", "comment", item);
 @@ -20635,20 +20635,20 @@ async function editWatchMeta(id) {
      ["ew-interval", "ew-account", "ew-mode", "ew-recent", "ew-days", "ew-depth",
        "ew-baseline-only", "ew-max-age", "ew-comment-scope"]
@@ -14186,7 +15038,7 @@ index a7cdca9..84098e3 100644
    if ($("comment-first")) $("comment-first").disabled = page <= 1;
    if ($("comment-prev")) $("comment-prev").disabled = page <= 1;
    if ($("comment-next")) $("comment-next").disabled = page >= pages;
-@@ -20778,23 +20778,23 @@ async function refreshComments(resetPage = false) {
+@@ -20778,34 +20778,34 @@ async function refreshComments(resetPage = false) {
    const rows = Array.isArray(meta.items) ? meta.items : [];
    cacheWatchRecordSources("comment", meta, rows);
    if ($("comment-filter-count")) $("comment-filter-count").textContent =
@@ -14211,14 +15063,37 @@ index a7cdca9..84098e3 100644
    updateCommentSelBar(); renderCommentPager(meta);
  }
  async function delComment(id) {
-   if (!await uiConfirm({ title: "删除评论记录", message: "确认删除这条评论记录吗？已去重游标会保留，不会重复采集旧评论。", okText: "删除", danger: true })) return;
-   try { await api("/api/comments/" + id, { method: "DELETE" }); toast("评论记录已删除", "ok"); selComment.delete(id); refreshComments(); refreshWatches(); }
+-  if (!await uiConfirm({ title: "删除评论记录", message: "确认删除这条评论记录吗？已去重游标会保留，不会重复采集旧评论。", okText: "删除", danger: true })) return;
+-  try { await api("/api/comments/" + id, { method: "DELETE" }); toast("评论记录已删除", "ok"); selComment.delete(id); refreshComments(); refreshWatches(); }
 -  catch (e) { toast("删除失败:" + e.message, "err"); }
++  if (!await uiConfirm({ title: "Delete comment record", message: "Delete this comment record? The dedup cursor is kept, so the old comment will not be collected again.", okText: "Delete", danger: true })) return;
++  try { await api("/api/comments/" + id, { method: "DELETE" }); toast("Comment record deleted", "ok"); selComment.delete(id); refreshComments(); refreshWatches(); }
 +  catch (e) { toast("Delete failed:" + e.message, "err"); }
  }
  async function clearComments() {
    const pfName = (typeof PF_NAME !== "undefined" && PF_NAME[PLATFORM]) || PLATFORM;
-@@ -20817,10 +20817,10 @@ async function clearComments() {
+   const scopedWatch = COMMENT_SRC ? watchById(Number(COMMENT_SRC)) : null;
+   const scopeLabel = scopedWatch
+-    ? `监控「${watchBaseName(scopedWatch)}」的评论记录`
+-    : `当前平台（${pfName}）的全部评论记录`;
++    ? `comment records of monitor "${watchBaseName(scopedWatch)}"`
++    : `all comment records of the current platform (${pfName})`;
+   if (!await uiConfirm({
+-    title: "清空评论记录",
+-    message: `确认清空${scopeLabel}吗？其他平台的数据不受影响；已去重游标会自动保留，清空后不会重复采集或重推旧评论。`,
+-    okText: "清空",
++    title: "Clear comment records",
++    message: `Clear ${scopeLabel}? Other platforms are unaffected; dedup cursors are kept, so old comments will not be collected or pushed again.`,
++    okText: "Clear",
+     danger: true,
+   })) return;
+   try {
+@@ -20813,14 +20813,14 @@ async function clearComments() {
+     if (COMMENT_SRC && /^\d+$/.test(String(COMMENT_SRC))) params.set("watch_id", String(COMMENT_SRC));
+     const r = await api("/api/comments?" + params.toString(), { method: "DELETE" });
+     selComment.clear();
+-    toast(`已清空 ${r.deleted} 条评论（去重游标已保留）`, "ok");
++    toast(`Cleared ${r.deleted} comment(s) (dedup cursors kept)`, "ok");
      refreshComments(true);
      refreshWatches();
    }
@@ -17718,7 +18593,7 @@ index a7cdca9..84098e3 100644
    const tab = decodeURIComponent(location.hash.replace(/^#/, ""));
    if (VALID_TABS.includes(tab) && tab !== CURRENT_TAB) {
 diff --git a/app/web/index.html b/app/web/index.html
-index 849cf92..ea82fc2 100644
+index 849cf92..a1ff4a8 100644
 --- a/app/web/index.html
 +++ b/app/web/index.html
 @@ -45,7 +45,7 @@
@@ -18337,6 +19212,11 @@ index 849cf92..ea82fc2 100644
 -    <button class="navitem single-pf-only notsh-only tk-hide rn-hide" data-tab="autocomment" onclick="switchTab('autocomment', true)"><svg><use href="#i-automation"/></svg><span class="nav-label">自动评论</span><span class="nav-badge" id="tb-ac">0</span></button>
 -    <button class="navitem" data-tab="queue" onclick="switchTab('queue', true)"><svg><use href="#i-list"/></svg><span class="nav-label">任务队列</span><span class="nav-badge" id="tb-queue">0</span></button>
 -    <button class="navitem" data-tab="share-download" onclick="switchTab('share-download', true)"><svg><use href="#i-download"/></svg><span class="nav-label">链接下载</span></button>
+-    <button class="navitem single-pf-only xhs-rn-only" data-tab="link-convert" onclick="switchTab('link-convert', true)"><svg><use href="#i-link"/></svg><span class="nav-label">链接转化</span></button>
+-    <div class="nav-sep">安全与系统</div>
+-    <button class="navitem" data-tab="risk-control" onclick="switchTab('risk-control', true)"><svg><use href="#i-shield"/></svg><span class="nav-label">风控中心</span><span class="nav-badge" id="tb-risk">0</span></button>
+-    <button class="navitem" data-tab="notifications" onclick="switchTab('notifications', true)"><svg><use href="#i-bell"/></svg><span class="nav-label">通知渠道</span></button>
+-    <button class="navitem" data-tab="settings" onclick="switchTab('settings', true)"><svg><use href="#i-settings"/></svg><span class="nav-label">系统设置</span></button>
 +<button class="nav-backdrop" id="nav-backdrop" type="button" tabindex="-1" aria-label="Close navigation"></button>
 +<aside class="sidebar" id="main-sidebar" aria-label="Feature navigation">
 +  <div class="sidebar-mobile-head"><b>Workspace Navigation</b><button class="ghost" id="nav-close" type="button" aria-label="Close navigation"><svg aria-hidden="true"><use href="#i-x"/></svg></button></div>
@@ -18360,11 +19240,7 @@ index 849cf92..ea82fc2 100644
 +    <button class="navitem single-pf-only notsh-only tk-hide rn-hide" data-tab="autocomment" onclick="switchTab('autocomment', true)"><svg><use href="#i-automation"/></svg><span class="nav-label">Auto Comment</span><span class="nav-badge" id="tb-ac">0</span></button>
 +    <button class="navitem" data-tab="queue" onclick="switchTab('queue', true)"><svg><use href="#i-list"/></svg><span class="nav-label">Task Queue</span><span class="nav-badge" id="tb-queue">0</span></button>
 +    <button class="navitem" data-tab="share-download" onclick="switchTab('share-download', true)"><svg><use href="#i-download"/></svg><span class="nav-label">Link Download</span></button>
-     <button class="navitem single-pf-only xhs-rn-only" data-tab="link-convert" onclick="switchTab('link-convert', true)"><svg><use href="#i-link"/></svg><span class="nav-label">链接转化</span></button>
--    <div class="nav-sep">安全与系统</div>
--    <button class="navitem" data-tab="risk-control" onclick="switchTab('risk-control', true)"><svg><use href="#i-shield"/></svg><span class="nav-label">风控中心</span><span class="nav-badge" id="tb-risk">0</span></button>
--    <button class="navitem" data-tab="notifications" onclick="switchTab('notifications', true)"><svg><use href="#i-bell"/></svg><span class="nav-label">通知渠道</span></button>
--    <button class="navitem" data-tab="settings" onclick="switchTab('settings', true)"><svg><use href="#i-settings"/></svg><span class="nav-label">系统设置</span></button>
++    <button class="navitem single-pf-only xhs-rn-only" data-tab="link-convert" onclick="switchTab('link-convert', true)"><svg><use href="#i-link"/></svg><span class="nav-label">Link Convert</span></button>
 +    <div class="nav-sep">Security & System</div>
 +    <button class="navitem" data-tab="risk-control" onclick="switchTab('risk-control', true)"><svg><use href="#i-shield"/></svg><span class="nav-label">Risk Control Center</span><span class="nav-badge" id="tb-risk">0</span></button>
 +    <button class="navitem" data-tab="notifications" onclick="switchTab('notifications', true)"><svg><use href="#i-bell"/></svg><span class="nav-label">Notification channels</span></button>
@@ -19782,7 +20658,7 @@ index 849cf92..ea82fc2 100644
          </div>
        </div>
      </div>
-@@ -6792,64 +6792,64 @@
+@@ -6792,177 +6792,177 @@
      <div class="card">
        <div class="card-head">
          <span class="card-ic"><svg><use href="#i-list"/></svg></span>
@@ -19874,7 +20750,11 @@ index 849cf92..ea82fc2 100644
        </div>
        <div class="stack">
          <div>
-@@ -6859,104 +6859,104 @@
+           <div class="row-between" style="margin-bottom:6px;gap:8px">
+-            <label class="field" for="t-url" id="t-url-label" style="margin:0">创作者主页 / 完整分享文案 / sec_uid</label>
+-            <button type="button" class="ghost sm" id="t-batch-toggle" onclick="toggleMonitorBatchMode()"><svg aria-hidden="true"><use href="#i-list"/></svg><span>多行批量导入</span></button>
++            <label class="field" for="t-url" id="t-url-label" style="margin:0">Creator profile / full share text / sec_uid</label>
++            <button type="button" class="ghost sm" id="t-batch-toggle" onclick="toggleMonitorBatchMode()"><svg aria-hidden="true"><use href="#i-list"/></svg><span>Multi-line batch import</span></button>
            </div>
            <div class="smart-target-input" id="t-single-wrap">
              <input id="t-url" maxlength="100000" autocomplete="off"
@@ -19890,7 +20770,8 @@ index 849cf92..ea82fc2 100644
              </button>
            </div>
            <div id="t-batch-wrap" hidden>
-             <textarea id="t-urls-batch" rows="5" placeholder="每行粘贴一个创作者主页链接、完整分享文案、短链或 ID（单次最多 100 条，重复项将自动跳过）"></textarea>
+-            <textarea id="t-urls-batch" rows="5" placeholder="每行粘贴一个创作者主页链接、完整分享文案、短链或 ID（单次最多 100 条，重复项将自动跳过）"></textarea>
++            <textarea id="t-urls-batch" rows="5" placeholder="Paste one creator profile link, full share text, short link or ID per line (max 100 per run; duplicates are skipped automatically)"></textarea>
            </div>
            <div class="smart-target-feedback" id="t-url-feedback" role="status" aria-live="polite">
 -            支持完整分享文案、主页长链、平台短链或用户 ID
@@ -20030,6 +20911,13 @@ index 849cf92..ea82fc2 100644
 +                <input id="t-tags" autocomplete="off" data-meta-combo="tags" placeholder="Select or enter a new tag">
                </div>
              </div>
+           </div>
+         </details>
+         <details class="collection-advanced monitor-advanced">
+-          <summary>通知渠道与内容设置 <span>指定推送渠道、自定义标题前缀与携带的数据字段</span></summary>
++          <summary>Notification channels and content <span>Pick push channels, custom title prefix and data fields</span></summary>
+           <div class="collection-advanced-body">
+             <div id="t-notify-cfg"></div>
            </div>
 @@ -6972,7 +6972,7 @@
              <span class="status-text" id="add-msg"></span>
@@ -20347,7 +21235,7 @@ index 849cf92..ea82fc2 100644
          <code id="dl-dir-resolved">./data/media</code>
        </div>
        <div class="dl-dir-feedback" id="dl-dir-feedback" hidden></div>
-@@ -7212,21 +7212,21 @@
+@@ -7212,236 +7212,236 @@
        <label class="switch-row dl-inset-row">
          <input type="checkbox" id="dl-cover" checked>
          <span class="switch-copy">
@@ -20374,9 +21262,11 @@ index 849cf92..ea82fc2 100644
 +            <li><span>Keyword collection</span><code>./data/media/keyword-collections</code></li>
 +            <li><span>Recommendation feed collection</span><code>./data/media/feed_works/&lt;platform&gt;</code></li>
            </ul>
-           <p class="dl-subdirs-note">更改默认下载目录<strong>仅对后续新下载生效</strong>，不会移动旧文件；历史已下载作品原地保留且仍可在软件内正常预览与定位。若单个任务单独填写了目录，以单任务设置为准。</p>
+-          <p class="dl-subdirs-note">更改默认下载目录<strong>仅对后续新下载生效</strong>，不会移动旧文件；历史已下载作品原地保留且仍可在软件内正常预览与定位。若单个任务单独填写了目录，以单任务设置为准。</p>
++          <p class="dl-subdirs-note">Changing the default download directory <strong>only applies to new downloads</strong>; old files are not moved. Previously downloaded works stay in place and can still be previewed and located in the app. If a single task sets its own directory, the task setting takes precedence.</p>
          </div>
-@@ -7235,213 +7235,213 @@
+       </details>
+     </div>
  
      <div class="form-actions">
        <span class="status-text" id="dl-msg" role="status" aria-live="polite"></span>
@@ -20699,7 +21589,7 @@ index 849cf92..ea82fc2 100644
            </div>
            <div id="ai-test-output" class="ai-test-result" hidden></div>
          </div>
-@@ -7470,233 +7470,233 @@
+@@ -7470,268 +7470,268 @@
  
        <div class="form-actions">
          <span class="status-text" id="ai-msg" role="status" aria-live="polite"></span>
@@ -20997,7 +21887,8 @@ index 849cf92..ea82fc2 100644
 -            <label for="tr-default-preset">默认分析预设模板</label>
 +            <label for="tr-default-preset">Default analysis preset template</label>
              <select id="tr-default-preset" onchange="onTrPresetSelectChange()"></select>
-             <div class="field-help" id="tr-preset-desc">提取时可随时切换「纯原文逐字稿 / 口播精校 / 爆款拆解」或自定义预设。</div>
+-            <div class="field-help" id="tr-preset-desc">提取时可随时切换「纯原文逐字稿 / 口播精校 / 爆款拆解」或自定义预设。</div>
++            <div class="field-help" id="tr-preset-desc">You can switch between "Verbatim transcript / Spoken-copy polish / Viral breakdown" or a custom preset at any time while extracting.</div>
            </div>
            <div class="form-field">
 -            <label>常用联动开关</label>
@@ -21015,7 +21906,11 @@ index 849cf92..ea82fc2 100644
                </label>
                <label class="switch-row" style="padding:7px 10px">
                  <input type="checkbox" id="tr-sidecar-srt" checked>
-@@ -7707,31 +7707,31 @@
+-                <span class="switch-copy"><b>自动生成 <code>.srt</code> 字幕文件</b></span>
++                <span class="switch-copy"><b>Auto-generate <code>.srt</code> subtitle file</b></span>
+               </label>
+             </div>
+           </div>
          </div>
        </div>
  
@@ -21056,7 +21951,7 @@ index 849cf92..ea82fc2 100644
                <select id="tr-llm-provider" onchange="syncTrStatusBanner()">
                  <option value="openai_compatible">OpenAI Chat Completions</option>
                  <option value="openai_responses">OpenAI Responses</option>
-@@ -7739,41 +7739,41 @@
+@@ -7739,42 +7739,42 @@
                </select>
              </div>
              <div class="form-field">
@@ -21105,10 +22000,12 @@ index 849cf92..ea82fc2 100644
            </div>
            <div class="form-field">
 -            <label for="tr-custom-prompt">全局补充拆解要求（可选）</label>
+-            <textarea id="tr-custom-prompt" rows="2" placeholder="例如：输出统一使用简体中文；重点提炼核心观点与数据指标…"></textarea>
 +            <label for="tr-custom-prompt">Global extra breakdown instructions (optional)</label>
-             <textarea id="tr-custom-prompt" rows="2" placeholder="例如：输出统一使用简体中文；重点提炼核心观点与数据指标…"></textarea>
++            <textarea id="tr-custom-prompt" rows="2" placeholder="e.g. Output in English; focus on key points and data metrics…"></textarea>
            </div>
          </div>
+       </details>
 @@ -7783,30 +7783,30 @@
  
        <div class="form-actions">
@@ -21147,7 +22044,7 @@ index 849cf92..ea82fc2 100644
              </div>
            </div>
          </div>
-@@ -7814,270 +7814,270 @@
+@@ -7814,288 +7814,288 @@
          <div class="eng-legacy-banner" id="eng-legacy-limits-banner" hidden>
            <svg aria-hidden="true"><use href="#i-alert"/></svg>
            <div class="eng-legacy-copy">
@@ -21511,7 +22408,8 @@ index 849cf92..ea82fc2 100644
                </div>
                <label class="switch-row" for="engine-block_media_resources">
                  <input id="engine-block_media_resources" name="block_media_resources" type="checkbox" disabled>
-@@ -8085,17 +8085,17 @@
+-                <span class="switch-copy"><b>浏览器采集时屏蔽图片/视频（省流量）</b><span>开启后在浏览器读取（含小红书 / 海外小红书）时自动拦截音视频与非验证图片，可显著节省代理流量；验证码与登录二维码图片会自动放行。如遇极少数页面加载不全可关闭。</span></span>
++                <span class="switch-copy"><b>Block images/video during browser collection (saves data)</b><span>When on, browser reads (including Xiaohongshu / RedNote) automatically block audio/video and non-verification images, which can save a lot of proxy traffic; captcha and login QR images are let through. Turn off if a rare page fails to load fully.</span></span>
                </label>
                <label class="switch-row" for="engine-browser_force_headed">
                  <input id="engine-browser_force_headed" name="browser_force_headed" type="checkbox" disabled>
@@ -23962,7 +24860,8 @@ index 849cf92..ea82fc2 100644
 +      <select id="mon-tag" aria-label="Filter monitors by tag" onchange="onMonitorFilter()"><option value="">All tags</option></select>
 +      <select id="mon-status" aria-label="Filter monitors by run status" onchange="onMonitorFilter()"><option value="">All statuses</option><option value="enabled">Monitoring</option><option value="paused">Paused</option><option value="error">Has anomalies</option></select>
        <span class="filter-count" id="mon-filter-count" role="status" aria-live="polite"></span>
-       <div class="toolbar-actions"><span class="toolbar-actions-label">操作</span><div class="export-actions" role="group" aria-label="监控列表 Excel 导出"><span class="export-caption" title="导出当前模块数据"><svg aria-hidden="true"><use href="#i-download"/></svg>Excel</span><button type="button" class="export-btn filtered" onclick="exportModuleReport('monitors', false, this)" title="导出当前条件下的全部匹配记录" aria-label="导出监控列表当前结果"><svg aria-hidden="true"><use href="#i-download"/></svg>当前结果</button><button type="button" class="export-btn full" onclick="exportModuleReport('monitors', true, this)" title="导出当前平台全部记录" aria-label="导出监控列表全部数据"><svg aria-hidden="true"><use href="#i-download"/></svg>全部数据</button></div><button class="ghost sm" id="mon-selall-btn" type="button" onclick="monSelAllToggle()" disabled>全选</button><span id="mon-selbar" style="display:none;align-items:center;gap:8px"><span class="mut" id="mon-selcount">已选 0 项</span><button class="ghost sm" type="button" onclick="monSelClear()">取消</button><button class="ghost sm" type="button" onclick="monBatchReplaceAccount()"><svg><use href="#i-user"/></svg>批量换号</button><button class="ghost sm" type="button" onclick="monBatchToggle(true)"><svg><use href="#i-play"/></svg>批量启用</button><button class="ghost sm" type="button" onclick="monBatchToggle(false)">批量暂停</button><button class="sm danger" type="button" onclick="monBatchDelete()"><svg><use href="#i-trash"/></svg>批量删除</button></span></div>
+-      <div class="toolbar-actions"><span class="toolbar-actions-label">操作</span><div class="export-actions" role="group" aria-label="监控列表 Excel 导出"><span class="export-caption" title="导出当前模块数据"><svg aria-hidden="true"><use href="#i-download"/></svg>Excel</span><button type="button" class="export-btn filtered" onclick="exportModuleReport('monitors', false, this)" title="导出当前条件下的全部匹配记录" aria-label="导出监控列表当前结果"><svg aria-hidden="true"><use href="#i-download"/></svg>当前结果</button><button type="button" class="export-btn full" onclick="exportModuleReport('monitors', true, this)" title="导出当前平台全部记录" aria-label="导出监控列表全部数据"><svg aria-hidden="true"><use href="#i-download"/></svg>全部数据</button></div><button class="ghost sm" id="mon-selall-btn" type="button" onclick="monSelAllToggle()" disabled>全选</button><span id="mon-selbar" style="display:none;align-items:center;gap:8px"><span class="mut" id="mon-selcount">已选 0 项</span><button class="ghost sm" type="button" onclick="monSelClear()">取消</button><button class="ghost sm" type="button" onclick="monBatchReplaceAccount()"><svg><use href="#i-user"/></svg>批量换号</button><button class="ghost sm" type="button" onclick="monBatchToggle(true)"><svg><use href="#i-play"/></svg>批量启用</button><button class="ghost sm" type="button" onclick="monBatchToggle(false)">批量暂停</button><button class="sm danger" type="button" onclick="monBatchDelete()"><svg><use href="#i-trash"/></svg>批量删除</button></span></div>
++      <div class="toolbar-actions"><span class="toolbar-actions-label">Actions</span><div class="export-actions" role="group" aria-label="Monitor list Excel export"><span class="export-caption" title="Export current module data"><svg aria-hidden="true"><use href="#i-download"/></svg>Excel</span><button type="button" class="export-btn filtered" onclick="exportModuleReport('monitors', false, this)" title="Export all records matching current filters" aria-label="Export current monitor list results"><svg aria-hidden="true"><use href="#i-download"/></svg>Current results</button><button type="button" class="export-btn full" onclick="exportModuleReport('monitors', true, this)" title="Export all records of the current platform" aria-label="Export all monitor list data"><svg aria-hidden="true"><use href="#i-download"/></svg>All data</button></div><button class="ghost sm" id="mon-selall-btn" type="button" onclick="monSelAllToggle()" disabled>Select all</button><span id="mon-selbar" style="display:none;align-items:center;gap:8px"><span class="mut" id="mon-selcount">Selected 0</span><button class="ghost sm" type="button" onclick="monSelClear()">Cancel</button><button class="ghost sm" type="button" onclick="monBatchReplaceAccount()"><svg><use href="#i-user"/></svg>Change account</button><button class="ghost sm" type="button" onclick="monBatchToggle(true)"><svg><use href="#i-play"/></svg>Batch enable</button><button class="ghost sm" type="button" onclick="monBatchToggle(false)">Batch pause</button><button class="sm danger" type="button" onclick="monBatchDelete()"><svg><use href="#i-trash"/></svg>Batch delete</button></span></div>
      </div>
 -    <div class="table-wrap"><table aria-label="主页作品监控列表"><thead><tr>
 -      <th class="task-check-col"><input type="checkbox" id="mon-selall" onchange="monToggleAll(this.checked)" aria-label="全选当前显示的主页作品监控"></th>
@@ -24120,7 +25019,7 @@ index 849cf92..ea82fc2 100644
          </select>
        </div>
      </div>
-@@ -9900,11 +9900,11 @@
+@@ -9900,221 +9900,221 @@
    </section>
  
    <section data-panel="comments">
@@ -24134,7 +25033,11 @@ index 849cf92..ea82fc2 100644
        </div>
        <div class="stack">
          <div>
-@@ -9914,62 +9914,62 @@
+           <div class="row-between" style="margin-bottom:6px;gap:8px">
+-            <label class="field" for="w-url" id="w-url-label" style="margin:0">作品 / 创作者主页 / 完整分享文案 / ID</label>
+-            <button type="button" class="ghost sm" id="w-batch-toggle" onclick="toggleWatchBatchMode()"><svg aria-hidden="true"><use href="#i-list"/></svg><span>多行批量导入</span></button>
++            <label class="field" for="w-url" id="w-url-label" style="margin:0">Work / creator profile / full share text / ID</label>
++            <button type="button" class="ghost sm" id="w-batch-toggle" onclick="toggleWatchBatchMode()"><svg aria-hidden="true"><use href="#i-list"/></svg><span>Multi-line batch import</span></button>
            </div>
            <div class="smart-target-input" id="w-single-wrap">
              <input id="w-url" maxlength="100000" autocomplete="off"
@@ -24150,7 +25053,8 @@ index 849cf92..ea82fc2 100644
              </button>
            </div>
            <div id="w-batch-wrap" hidden>
-             <textarea id="w-urls-batch" rows="5" placeholder="每行粘贴一个作品链接、创作者主页链接、完整分享文案或 ID（单次最多 100 条，重复项将自动跳过）"></textarea>
+-            <textarea id="w-urls-batch" rows="5" placeholder="每行粘贴一个作品链接、创作者主页链接、完整分享文案或 ID（单次最多 100 条，重复项将自动跳过）"></textarea>
++            <textarea id="w-urls-batch" rows="5" placeholder="Paste one work link, creator profile link, full share text or ID per line (max 100 per run; duplicates are skipped automatically)"></textarea>
            </div>
            <div class="smart-target-feedback" id="w-url-feedback" role="status" aria-live="polite">
 -            支持完整分享文案、作品链接、创作者主页、平台短链或 ID
@@ -24174,13 +25078,14 @@ index 849cf92..ea82fc2 100644
 -              <option value="15">每 15 秒</option><option value="30">每 30 秒</option><option value="60">每 1 分钟</option>
 -              <option value="300">每 5 分钟</option><option value="600" selected>每 10 分钟</option><option value="1800">每 30 分钟</option><option value="3600">每小时</option>
 -              <option value="custom">自定义…</option>
+-          </select><p id="w-interval-help" class="field-help">支持秒、分钟和自定义间隔；同账号绑定较多目标时建议设分钟级间隔，实际执行受任务耗时、错峰与平台频控影响。</p></div>
 +          <div class="form-field" id="w-acc-wrap"><label for="w-acc">Use account</label><select id="w-acc"></select></div>
 +          <div class="form-field"><label for="w-interval">Check frequency</label><select id="w-interval" aria-describedby="w-interval-help">
 +              <option value="1">Every 1 s</option><option value="5">Every 5 seconds</option><option value="10">Every 10 s</option>
 +              <option value="15">Every 15 seconds</option><option value="30">Every 30 seconds</option><option value="60">Every 1 minute</option>
 +              <option value="300">Every 5 minutes</option><option value="600" selected>Every 10 minutes</option><option value="1800">Every 30 minutes</option><option value="3600">Every hour</option>
 +              <option value="custom">Custom…</option>
-           </select><p id="w-interval-help" class="field-help">支持秒、分钟和自定义间隔；同账号绑定较多目标时建议设分钟级间隔，实际执行受任务耗时、错峰与平台频控影响。</p></div>
++          </select><p id="w-interval-help" class="field-help">Supports seconds, minutes and custom intervals. When many targets share an account, use minute-level intervals; actual timing is affected by task duration, staggering and platform rate limits.</p></div>
          </div>
          <div class="meta-fields">
            <div>
@@ -24226,7 +25131,74 @@ index 849cf92..ea82fc2 100644
            </select></div>
          </div>
          <details class="collection-advanced monitor-advanced">
-@@ -10017,104 +10017,104 @@
+-          <summary>评论过滤与基线策略 <span>首扫仅建基线、评论时效、层级与关键词筛选</span></summary>
++          <summary>Comment filters and baseline strategy <span>Baseline-only first scan, comment age, level and keyword filters</span></summary>
+           <div class="collection-advanced-body stack">
+             <div class="form-grid cols-auto">
+-              <div class="form-field"><label for="w-baseline-only">首次扫描策略</label><select id="w-baseline-only">
+-                  <option value="0" selected>入库历史评论（默认）</option>
+-                  <option value="1">仅建立基线（不入库旧评，后续只收新增）</option>
+-              </select><div class="field-help">只想追踪新建之后冒出的新评论时建议选「仅建立基线」。</div></div>
+-              <div class="form-field"><label for="w-max-age">评论发表时效</label><select id="w-max-age">
+-                  <option value="0" selected>不限时间</option>
+-                  <option value="15">仅保留 15 分钟内</option>
+-                  <option value="30">仅保留 30 分钟内</option>
+-                  <option value="60">仅保留 1 小时内</option>
+-                  <option value="180">仅保留 3 小时内</option>
+-                  <option value="360">仅保留 6 小时内</option>
+-                  <option value="1440">仅保留 24 小时内</option>
+-                  <option value="4320">仅保留 3 天内</option>
+-                  <option value="10080">仅保留 7 天内</option>
+-              </select><div class="field-help">超出时效的旧评论不入库、不推送，但仍会写入去重游标。</div></div>
+-              <div class="form-field"><label for="w-comment-scope">评论层级</label><select id="w-comment-scope">
+-                  <option value="all" selected>全部（主评 + 回复）</option>
+-                  <option value="top_only">仅一级主评论（更省流量）</option>
+-                  <option value="reply_only">仅二级回复</option>
+-              </select><div class="field-help">选「仅一级主评论」时自动跳过子回复展开请求。</div></div>
++              <div class="form-field"><label for="w-baseline-only">First-scan strategy</label><select id="w-baseline-only">
++                  <option value="0" selected>Store historical comments (default)</option>
++                  <option value="1">Baseline only (don't store old comments; collect new ones afterwards)</option>
++              </select><div class="field-help">Choose "Baseline only" if you only want to track comments that appear after creation.</div></div>
++              <div class="form-field"><label for="w-max-age">Comment age limit</label><select id="w-max-age">
++                  <option value="0" selected>No time limit</option>
++                  <option value="15">Keep only last 15 min</option>
++                  <option value="30">Keep only last 30 min</option>
++                  <option value="60">Keep only last 1 hour</option>
++                  <option value="180">Keep only last 3 hours</option>
++                  <option value="360">Keep only last 6 hours</option>
++                  <option value="1440">Keep only last 24 hours</option>
++                  <option value="4320">Keep only last 3 days</option>
++                  <option value="10080">Keep only last 7 days</option>
++              </select><div class="field-help">Comments older than the limit are neither stored nor pushed, but still written to the dedup cursor.</div></div>
++              <div class="form-field"><label for="w-comment-scope">Comment level</label><select id="w-comment-scope">
++                  <option value="all" selected>All (top-level + replies)</option>
++                  <option value="top_only">Top-level only (saves traffic)</option>
++                  <option value="reply_only">Replies only</option>
++              </select><div class="field-help">Choosing "Top-level only" skips sub-reply expansion requests.</div></div>
+             </div>
+             <label class="switch-row" for="w-exclude-author">
+               <input type="checkbox" id="w-exclude-author">
+-              <span class="switch-copy"><b>排除作者本人评论/回复</b><span>开启后自动忽略创作者自己在评论区发表的评论或回复。</span></span>
++              <span class="switch-copy"><b>Exclude the author's own comments/replies</b><span>When on, comments or replies posted by the creator in the comment section are ignored.</span></span>
+             </label>
+             <div class="form-grid cols-2">
+-              <div class="form-field"><label for="w-include-keywords">必须包含关键词（可选）</label>
+-                <input id="w-include-keywords" maxlength="600" placeholder="多个词用逗号分隔，命中任一项才入库"></div>
+-              <div class="form-field"><label for="w-exclude-keywords">排除关键词（可选）</label>
+-                <input id="w-exclude-keywords" maxlength="600" placeholder="多个词用逗号分隔，命中任一项则忽略"></div>
++              <div class="form-field"><label for="w-include-keywords">Must-include keywords (optional)</label>
++                <input id="w-include-keywords" maxlength="600" placeholder="Comma-separated; store only if any matches"></div>
++              <div class="form-field"><label for="w-exclude-keywords">Exclude keywords (optional)</label>
++                <input id="w-exclude-keywords" maxlength="600" placeholder="Comma-separated; ignore if any matches"></div>
+             </div>
+           </div>
+         </details>
+         <details class="collection-advanced monitor-advanced">
+-          <summary>通知渠道与内容设置 <span>指定推送渠道、自定义标题前缀与评论通知数据项</span></summary>
++          <summary>Notification channels and content <span>Pick push channels, custom title prefix and comment notification fields</span></summary>
+           <div class="collection-advanced-body">
+             <div id="w-notify-cfg"></div>
+           </div>
          </details>
          <div class="form-actions">
            <span class="status-text" id="w-msg" role="status" aria-live="polite"></span>
@@ -24254,7 +25226,8 @@ index 849cf92..ea82fc2 100644
 +      <select id="watch-tag" aria-label="Filter comment monitors by tag" onchange="onWatchFilter()"><option value="">All tags</option></select>
 +      <select id="watch-status" aria-label="Filter comment monitors by status" onchange="onWatchFilter()"><option value="">All statuses</option><option value="enabled">Monitoring</option><option value="paused">Paused</option><option value="error">Has anomalies</option></select>
        <span class="filter-count" id="watch-filter-count" role="status" aria-live="polite"></span>
-       <div class="toolbar-actions"><span class="toolbar-actions-label">操作</span><div class="export-actions" role="group" aria-label="评论监控 Excel 导出"><span class="export-caption" title="导出当前模块数据"><svg aria-hidden="true"><use href="#i-download"/></svg>Excel</span><button type="button" class="export-btn filtered" onclick="exportModuleReport('comment-watches', false, this)" title="导出当前条件下的全部匹配记录" aria-label="导出评论监控当前结果"><svg aria-hidden="true"><use href="#i-download"/></svg>当前结果</button><button type="button" class="export-btn full" onclick="exportModuleReport('comment-watches', true, this)" title="导出当前平台全部记录" aria-label="导出评论监控全部数据"><svg aria-hidden="true"><use href="#i-download"/></svg>全部数据</button></div><button class="ghost sm" id="watch-selall-btn" type="button" onclick="watchSelAllToggle()" disabled>全选</button><span id="watch-selbar" style="display:none;align-items:center;gap:8px"><span class="mut" id="watch-selcount">已选 0 项</span><button class="ghost sm" type="button" onclick="watchSelClear()">取消</button><button class="ghost sm" type="button" onclick="watchBatchReplaceAccount()"><svg><use href="#i-user"/></svg>批量换号</button><button class="ghost sm" type="button" onclick="watchBatchToggle(true)"><svg><use href="#i-play"/></svg>批量启用</button><button class="ghost sm" type="button" onclick="watchBatchToggle(false)">批量暂停</button><button class="sm danger" type="button" onclick="watchBatchDelete()"><svg><use href="#i-trash"/></svg>批量删除</button></span></div>
+-      <div class="toolbar-actions"><span class="toolbar-actions-label">操作</span><div class="export-actions" role="group" aria-label="评论监控 Excel 导出"><span class="export-caption" title="导出当前模块数据"><svg aria-hidden="true"><use href="#i-download"/></svg>Excel</span><button type="button" class="export-btn filtered" onclick="exportModuleReport('comment-watches', false, this)" title="导出当前条件下的全部匹配记录" aria-label="导出评论监控当前结果"><svg aria-hidden="true"><use href="#i-download"/></svg>当前结果</button><button type="button" class="export-btn full" onclick="exportModuleReport('comment-watches', true, this)" title="导出当前平台全部记录" aria-label="导出评论监控全部数据"><svg aria-hidden="true"><use href="#i-download"/></svg>全部数据</button></div><button class="ghost sm" id="watch-selall-btn" type="button" onclick="watchSelAllToggle()" disabled>全选</button><span id="watch-selbar" style="display:none;align-items:center;gap:8px"><span class="mut" id="watch-selcount">已选 0 项</span><button class="ghost sm" type="button" onclick="watchSelClear()">取消</button><button class="ghost sm" type="button" onclick="watchBatchReplaceAccount()"><svg><use href="#i-user"/></svg>批量换号</button><button class="ghost sm" type="button" onclick="watchBatchToggle(true)"><svg><use href="#i-play"/></svg>批量启用</button><button class="ghost sm" type="button" onclick="watchBatchToggle(false)">批量暂停</button><button class="sm danger" type="button" onclick="watchBatchDelete()"><svg><use href="#i-trash"/></svg>批量删除</button></span></div>
++      <div class="toolbar-actions"><span class="toolbar-actions-label">Actions</span><div class="export-actions" role="group" aria-label="Comment monitor Excel export"><span class="export-caption" title="Export current module data"><svg aria-hidden="true"><use href="#i-download"/></svg>Excel</span><button type="button" class="export-btn filtered" onclick="exportModuleReport('comment-watches', false, this)" title="Export all records matching current filters" aria-label="Export current comment monitor results"><svg aria-hidden="true"><use href="#i-download"/></svg>Current results</button><button type="button" class="export-btn full" onclick="exportModuleReport('comment-watches', true, this)" title="Export all records of the current platform" aria-label="Export all comment monitor data"><svg aria-hidden="true"><use href="#i-download"/></svg>All data</button></div><button class="ghost sm" id="watch-selall-btn" type="button" onclick="watchSelAllToggle()" disabled>Select all</button><span id="watch-selbar" style="display:none;align-items:center;gap:8px"><span class="mut" id="watch-selcount">Selected 0</span><button class="ghost sm" type="button" onclick="watchSelClear()">Cancel</button><button class="ghost sm" type="button" onclick="watchBatchReplaceAccount()"><svg><use href="#i-user"/></svg>Change account</button><button class="ghost sm" type="button" onclick="watchBatchToggle(true)"><svg><use href="#i-play"/></svg>Batch enable</button><button class="ghost sm" type="button" onclick="watchBatchToggle(false)">Batch pause</button><button class="sm danger" type="button" onclick="watchBatchDelete()"><svg><use href="#i-trash"/></svg>Batch delete</button></span></div>
        </div>
 -      <div class="table-wrap"><table aria-label="评论监控列表"><thead><tr>
 -        <th class="task-check-col"><input type="checkbox" id="watch-selall" onchange="watchToggleAll(this.checked)" aria-label="全选当前显示的评论监控"></th>
@@ -24382,7 +25355,7 @@ index 849cf92..ea82fc2 100644
          </select>
        </div>
      </div>
-@@ -10125,77 +10125,77 @@
+@@ -10125,87 +10125,87 @@
      <div class="card">
        <div class="card-head">
          <span class="card-ic"><svg><use href="#i-msg"/></svg></span>
@@ -24498,8 +25471,11 @@ index 849cf92..ea82fc2 100644
 +          <div><label class="field" for="d-w-exclude">Exclude keywords (optional)</label><input id="d-w-exclude" placeholder="Comma-separated; discard if any item matches"></div>
          </div>
          <details class="collection-advanced monitor-advanced">
-           <summary>通知渠道与内容设置 <span>指定推送渠道、自定义标题前缀与弹幕通知数据项</span></summary>
-@@ -10205,7 +10205,7 @@
+-          <summary>通知渠道与内容设置 <span>指定推送渠道、自定义标题前缀与弹幕通知数据项</span></summary>
++          <summary>Notification channels and content <span>Pick push channels, custom title prefix and danmaku notification fields</span></summary>
+           <div class="collection-advanced-body">
+             <div id="d-w-notify-cfg"></div>
+           </div>
          </details>
          <div class="form-actions">
            <span class="status-text" id="d-w-msg" role="status" aria-live="polite"></span>
