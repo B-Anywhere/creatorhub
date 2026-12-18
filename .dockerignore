@@ -1,0 +1,11 @@
+.git
+.venv
+node_modules
+logs
+data
+__pycache__
+*.pyc
+.claude
+.github
+desktop
+preview

@@ -1,0 +1,22 @@
+diff --git a/app/local_access.py b/app/local_access.py
+index 3e4ba93..d575905 100644
+--- a/app/local_access.py
++++ b/app/local_access.py
+@@ -1,6 +1,7 @@
+ """Lightweight boundaries for a single-user, local-only workbench. No login."""
+ from __future__ import annotations
+ 
++import os
+ from ipaddress import ip_address
+ from urllib.parse import urlsplit
+ 
+@@ -55,7 +56,8 @@ class LocalAccessMiddleware:
+         api = path == "/api" or path.startswith("/api/")
+         error = None
+         try:
+-            valid_local = local_request(request) and len(request.headers.getlist("host")) == 1
++            valid_local = ((os.environ.get("CREATORHUB_ALLOW_REMOTE") == "1" or local_request(request))
++                           and len(request.headers.getlist("host")) == 1)
+             request.url.port
+         except ValueError:
+             valid_local = False
