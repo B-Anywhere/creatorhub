@@ -600,9 +600,6 @@ function uiPrompt({ title, hint, value, placeholder, multiline, rows, secret = f
     comment_rule: { label: "自动评论", tab: "autocomment" },
     transcript: { label: "文案提取", tab: "media-hub" },
     transcript_batch: { label: "批量提文案", tab: "media-hub" },
-    remix: { label: "视频二创", tab: "remix-studio" },
-    remix_gen: { label: "AI 生成画面", tab: "remix-studio" },
-    remix_variant: { label: "多号变体", tab: "publish" },
     runtime: { label: "系统组件", tab: "accounts" },
     task: { label: "后台任务", tab: "queue" },
   };
@@ -1053,7 +1050,7 @@ function uiPrompt({ title, hint, value, placeholder, multiline, rows, secret = f
     if (!task) return;
     const cat = CATEGORY_META[task.category] || CATEGORY_META.task;
     const targetTab = task.source_tab || cat.tab || "queue";
-    const globalCapableTabs = ["share-download", "accounts", "queue", "media-hub", "remix-studio", "feed-collections", "growth-monitor", "risk-control"];
+    const globalCapableTabs = ["share-download", "accounts", "queue", "media-hub", "feed-collections", "growth-monitor", "risk-control"];
     if (task.platform && typeof PLATFORM !== "undefined" && task.platform !== PLATFORM && !globalCapableTabs.includes(targetTab)) {
       if (typeof switchPlatform === "function") switchPlatform(task.platform);
     }
@@ -1061,16 +1058,6 @@ function uiPrompt({ title, hint, value, placeholder, multiline, rows, secret = f
       if (task.account_id && typeof HUB_ACC !== "undefined") HUB_ACC = String(task.account_id);
       if (typeof switchTab === "function") switchTab("hub", true);
       if (typeof switchHub === "function") setTimeout(() => switchHub("dm"), 40);
-      toggleDrawer(false);
-      return;
-    }
-    if ((task.category === "remix" || task.category === "remix_gen") && task.extra?.project_id) {
-      const pid = Number(task.extra.project_id);
-      window.__chRemixProjectId = pid;
-      if (typeof switchTab === "function") switchTab("remix-studio", true);
-      setTimeout(() => {
-        window.dispatchEvent(new CustomEvent("creatorhub:remix:open-project", { detail: { project_id: pid } }));
-      }, 60);
       toggleDrawer(false);
       return;
     }
@@ -2113,9 +2100,6 @@ const PAGE_META = {
   "media-hub": {
     title: "汇总预览库", desc: "跨平台统一画廊预览主页作品监控、关键词采集、自有作品与本地下载素材，支持右侧分栏快览。"
   },
-  "remix-studio": {
-    title: "视频二创工坊", desc: "一键横转竖标题框、安全区防遮挡字幕、AI 口播重制、出海多语种译制、剪映多轨草稿导出与矩阵防重变体。"
-  },
   accounts: {
     title: "账号矩阵", desc: "按跨平台人设组管理多账号，支持异常快筛、批量配代理与连续扫码补登。"
   },
@@ -2161,6 +2145,9 @@ const PAGE_META = {
   "share-download": {
     title: "链接下载", desc: "从分享文案识别链接，检查媒体信息并下载到本地。"
   },
+  "link-convert": {
+    title: "链接转化", desc: "小红书（xiaohongshu.com / xhslink.com）与海外小红书（rednote.com）双向互转，支持短链展开、保留 xsec_token、多条批量转化及一键带入监控或下载。"
+  },
   notifications: {
     title: "通知渠道", desc: "配置飞书、钉钉、Bark、Telegram 与 Webhook，支持按事件订阅、发送前测试与推送记录追踪。"
   },
@@ -2168,7 +2155,7 @@ const PAGE_META = {
     title: "设置", desc: "管理外观、下载、AI 文案与采集运行配置。"
   },
 };
-const SINGLE_PF_ONLY_TABS = ["monitors", "collections", "comments", "danmaku", "tiktok-tools", "youtube-tools", "autocomment"];
+const SINGLE_PF_ONLY_TABS = ["monitors", "collections", "comments", "danmaku", "tiktok-tools", "youtube-tools", "autocomment", "link-convert"];
 function updatePageContext(name = CURRENT_TAB) {
   const meta = PAGE_META[name] || PAGE_META.overview;
   const showGlobalLabel = GLOBAL_MODE && !SINGLE_PF_ONLY_TABS.includes(name);
@@ -2187,8 +2174,6 @@ function updatePageContext(name = CURRENT_TAB) {
       effectiveDesc = `聚焦 ${pfName} 或自由切换范围：拖图/贴路径写文案发布、规划采集监控与诊断任务。`;
     } else if (name === "media-hub") {
       effectiveDesc = `统一画廊预览 ${pfName} 主页作品监控、关键词采集、自有作品与本地下载素材，支持右侧分栏快览。`;
-    } else if (name === "remix-studio") {
-      effectiveDesc = `按照 ${pfName} 画幅与安全区标准，一键完成视频二创、动态字幕烧录、AI 配音重制并直通群发。`;
     } else if (name === "accounts") {
       effectiveDesc = `管理 ${pfName} 账号登录态、分组归类、独立代理与浏览器指纹环境。`;
     } else if (name === "hub") {
@@ -2257,6 +2242,7 @@ function switchPlatform(pf) {
   if (typeof selShareHistory !== "undefined") selShareHistory.clear();
   applyPlatformUI();
   ["t-interval", "w-interval", "d-w-interval"].forEach(id => $(id)?._monitorIntervalSync?.());
+  if (typeof initInlineMonitorNotifyEditors === "function") initInlineMonitorNotifyEditors();
   // 切换后立刻刷新对应数据与全部侧边栏角标
   refreshAccounts();
   if (typeof refreshNavBadges === "function") refreshNavBadges({ quiet: true });
@@ -2443,11 +2429,11 @@ function applyPlatformUI() {
     : PLATFORM === "youtube" ? "视频 watch / Shorts / youtu.be 或频道 /@handle 链接"
     : "视频 / 账号主页 / 完整分享文案 / ID";
   if ($("w-url")) $("w-url").placeholder = PLATFORM === "xhs"
-    ? "直接粘贴整段小红书分享文案，将自动提取笔记或主页链接"
+    ? "粘贴小红书/海外小红书链接、xhslink 短链或整段分享文案（自动转化并识别类型）"
     : PLATFORM === "kuaishou" ? "直接粘贴整段快手分享文案，将自动提取作品或主页链接"
     : PLATFORM === "shipinhao" ? "粘贴 weixin.qq.com/sph/... 分享链、视频号作品链接、objectId 或 v2_...@finder"
     : PLATFORM === "tiktok" ? "直接粘贴整段 TikTok 分享文案，将自动提取视频或主页链接"
-    : PLATFORM === "rednote" ? "粘贴 www.rednote.com/zh/discovery/item/... 笔记链接、user/profile/... 主页链接或 24 位 ID"
+    : PLATFORM === "rednote" ? "粘贴 rednote.com、xhslink 短链、小红书链接或 24 位 ID（自动转为海外小红书链接）"
     : PLATFORM === "bilibili" ? "直接粘贴整段哔哩哔哩分享文案、BV/av 号、opus 动态链接或 space 主页"
     : PLATFORM === "instagram" ? "粘贴 instagram.com/p/...、/reel/...、创作者主页链接或 @username"
     : PLATFORM === "twitter" ? "粘贴 x.com/.../status/...、创作者主页链接或 @username"
@@ -2495,6 +2481,7 @@ function applyPlatformUI() {
   if (!GLOBAL_MODE && PLATFORM === "tiktok" && CURRENT_TAB === "autocomment") switchTab("hub");
   if (!GLOBAL_MODE && PLATFORM !== "tiktok" && CURRENT_TAB === "tiktok-tools") switchTab("accounts");
   if (!GLOBAL_MODE && PLATFORM !== "youtube" && CURRENT_TAB === "youtube-tools") switchTab("accounts");
+  if (!GLOBAL_MODE && !["xhs", "rednote"].includes(PLATFORM) && CURRENT_TAB === "link-convert") switchTab("overview");
   if (!GLOBAL_MODE && PLATFORM === "tiktok" && ["following", "fans", "dm"].includes(HUB_TAB)) switchHubTab("myworks");
   if (!GLOBAL_MODE && PLATFORM === "rednote" && CURRENT_TAB === "autocomment") switchTab("hub");
   if (!GLOBAL_MODE && PLATFORM === "rednote" && ["following", "fans", "dm"].includes(HUB_TAB)) switchHubTab("myworks");
@@ -2611,6 +2598,13 @@ async function normalizePlatformShareTarget({
       if (showErrorToast) toast(message, "err");
       return null;
     }
+    if (result.convert_failed) {
+      const message = result.error || "短链或跨平台链接转化失败，请粘贴展开后的完整链接重试";
+      input.setAttribute("aria-invalid", "true");
+      setSmartTargetFeedback(feedbackId, message, "error");
+      if (showErrorToast) toast(message, "err");
+      return null;
+    }
     const links = Array.isArray(result.links) ? result.links : [];
     const candidate = String(result.cleaned || raw).trim() || raw;
     const changed = candidate !== raw;
@@ -2619,6 +2613,7 @@ async function normalizePlatformShareTarget({
     const kindLabel = String(result.kind_label || "");
     const canExtractCreator = Boolean(result.can_extract_creator);
     const pfLabel = result.platform_name || smartTargetPlatformName(platform);
+    const convertedSummary = result.converted && result.conversion_summary ? String(result.conversion_summary) : "";
 
     // 1) 视频号单条作品在「主页作品监控」或「账号评论监控」里自动反查创作者
     if (platform === "shipinhao" && resolveChannelsCreator && (isChannelsWorkUrl(candidate) || detectedKind === "video")) {
@@ -2658,7 +2653,8 @@ async function normalizePlatformShareTarget({
     // 2) 主页作品监控联动：误贴单条作品链接给出明确提醒与引导
     if (mode === "monitor") {
       if (detectedKind === "video" && !canExtractCreator) {
-        const msg = `检测到${pfLabel}${kindLabel || "单条作品"}链接，不是创作者主页；主页作品监控请粘贴创作者主页链接（单条作品下载请用「链接下载」，单条评论请用「评论监控」）`;
+        const prefix = convertedSummary ? `${convertedSummary}，但` : "";
+        const msg = `${prefix}检测到${pfLabel}${kindLabel || "单条作品"}链接，不是创作者主页；主页作品监控请粘贴创作者主页链接（单条作品下载请用「链接下载」，单条评论请用「评论监控」）`;
         input.setAttribute("aria-invalid", "true");
         setSmartTargetFeedback(feedbackId, msg, "error");
         if (showErrorToast) toast(msg, "err", 5500);
@@ -2675,7 +2671,9 @@ async function normalizePlatformShareTarget({
       if (detectedKind === "user") {
         setSmartTargetFeedback(
           feedbackId,
-          `${changed ? "已清洗文案并" : ""}识别为${pfLabel}${kindLabel || "创作者主页"} ✓`,
+          convertedSummary
+            ? `${convertedSummary} ✓`
+            : `${changed ? "已清洗文案并" : ""}识别为${pfLabel}${kindLabel || "创作者主页"} ✓`,
           "success",
         );
         return candidate;
@@ -2701,9 +2699,10 @@ async function normalizePlatformShareTarget({
         if (typeof applyWatchForm === "function") applyWatchForm(false);
         const optText = wk.selectedOptions?.[0]?.textContent || (detectedKind === "video" ? "单条作品" : "账号近期作品");
         const switchedHint = prevKind !== detectedKind ? `，已自动切换监控对象为「${optText}」` : `（${optText}）`;
+        const leadText = convertedSummary || `已识别为${pfLabel}${kindLabel || (detectedKind === "video" ? "单条作品" : "创作者主页")}`;
         setSmartTargetFeedback(
           feedbackId,
-          `已识别为${pfLabel}${kindLabel || (detectedKind === "video" ? "单条作品" : "创作者主页")}${switchedHint} ✓`,
+          `${leadText}${switchedHint} ✓`,
           "success",
         );
         return candidate;
@@ -2748,7 +2747,9 @@ async function normalizePlatformShareTarget({
 
     setSmartTargetFeedback(
       feedbackId,
-      changed
+      convertedSummary
+        ? `${convertedSummary} ✓`
+        : changed
         ? `已去除无关文案，提取出${pfLabel}链接 ✓`
         : `${pfLabel}链接已识别 ✓`,
       "success",
@@ -2944,9 +2945,9 @@ function applyMonitorForm(resetFeedback = true) {
       : isBili
       ? "粘贴 https://space.bilibili.com/<mid> 空间主页链接、b23.tv 空间短链或填写数字 mid"
       : isRn
-      ? "粘贴 www.rednote.com/zh/user/profile/... 主页链接或 24 位 user_id"
+      ? "粘贴 rednote.com、xhslink 短链、小红书主页链接或 24 位 user_id（自动转化）"
       : isXhs
-      ? "直接粘贴整段小红书主页分享文案，将自动提取有效链接"
+      ? "粘贴小红书/海外小红书主页链接、xhslink 短链或整段分享文案（自动转化）"
       : "直接粘贴整段抖音主页分享文案，将自动提取有效链接";
   if (parseButton) parseButton.classList.remove("hidden");
   applyMonitorDownloadLinkage();
@@ -2956,6 +2957,7 @@ function applyMonitorForm(resetFeedback = true) {
 // ─── 标签页切换 ───
 function switchTab(name, pushHistory = false) {
   if (!PAGE_META[name]) name = "overview";
+  if (name === "link-convert" && !["xhs", "rednote"].includes(PLATFORM)) name = "overview";
   // 若从全平台入口主动跳转到某个单平台功能（如去添加作品监控），自动退出全平台模式聚焦当前底层平台
   if (GLOBAL_MODE && SINGLE_PF_ONLY_TABS.includes(name)) {
     GLOBAL_MODE = false;
@@ -3022,7 +3024,7 @@ function switchTab(name, pushHistory = false) {
   if (name === "queue") refreshTaskQueue();
   if (name === "risk-control") refreshRiskCenter();
   if (name === "notifications") { refreshChannels(); refreshNotificationHistory(true); refreshWebhooks(); }
-  if (changed && !["agent", "hub", "share-download", "collections", "queue", "risk-control", "notifications", "settings"].includes(name)) loop();
+  if (changed && !["agent", "hub", "share-download", "link-convert", "collections", "queue", "risk-control", "notifications", "settings"].includes(name)) loop();
 }
 
 
@@ -12953,8 +12955,12 @@ function filterShareAccounts() {
   const platform = shareAccountPlatform();
   const hasDetectedLink = !!SHARE_LINKS.length;
   const knownAccountPlatform = ["douyin", "xhs", "rednote", "kuaishou", "shipinhao", "tiktok", "bilibili", "instagram", "twitter", "facebook", "youtube"].includes(platform);
+  const siblingXhsPf = platform === "xhs" ? "rednote" : platform === "rednote" ? "xhs" : "";
   const rows = knownAccountPlatform
-    ? SHARE_ACCOUNTS.filter(a => a.platform === platform)
+    ? [
+        ...SHARE_ACCOUNTS.filter(a => a.platform === platform),
+        ...(siblingXhsPf ? SHARE_ACCOUNTS.filter(a => a.platform === siblingXhsPf) : []),
+      ]
     : [];
   const platformLabel = PF_NAME[platform] || platform || "";
   const emptyLabel = !hasDetectedLink
@@ -12971,11 +12977,47 @@ function filterShareAccounts() {
   if (rows.some(a => String(a.id) === old)) {
     sel.value = old;
   } else {
-    // 已识别为具体平台且只有一个可用账号时直接选中，图文下载无需用户再手选。
-    const active = rows.filter(a => a.status !== "invalid");
+    // 已识别为具体平台且只有一个可用账号时直接选中，图文下载无需用户再手选；小红书/海外小红书互通时优先当前匹配平台。
+    const primaryActive = rows.filter(a => a.platform === platform && a.status !== "invalid");
+    const active = primaryActive.length ? primaryActive : rows.filter(a => a.status !== "invalid");
     if (knownAccountPlatform && active.length === 1) sel.value = String(active[0].id);
   }
   csSyncAll();
+}
+
+async function convertShareCandidateLink(index, targetPlatform, button = null) {
+  const link = SHARE_LINKS[index];
+  if (!link || !link.url) return;
+  const work = async () => {
+    try {
+      const res = await api("/api/links/convert", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          raw_input: link.url,
+          target_platform: targetPlatform,
+          keep_xsec_token: true,
+          account_id: Number($("sd-account")?.value || 0) || null,
+          limit: 1,
+        }),
+      });
+      const item = Array.isArray(res?.items) ? res.items[0] : null;
+      if (!item || !item.ok || !item.converted_url) {
+        throw new Error(item?.error || res?.error || "链接转化失败");
+      }
+      const ta = $("sd-text");
+      if (ta) {
+        const cur = ta.value;
+        ta.value = cur.includes(link.url) ? cur.replace(link.url, item.converted_url) : item.converted_url;
+      }
+      await parseShareLinks(null, { quiet: true, skipAutoConvert: true });
+      $("sd-msg").textContent = `${item.summary || "链接已转化"} ✓`;
+      toast(item.summary || "链接已转化", "ok", 2200);
+    } catch (e) {
+      toast("转化失败：" + e.message, "err");
+    }
+  };
+  return button ? await withBusy(button, "转化中", work) : await work();
 }
 
 function renderShareLinks(links) {
@@ -12988,13 +13030,24 @@ function renderShareLinks(links) {
     box.innerHTML = `<b>未识别到链接。</b> 请检查是否粘贴了完整分享内容。`;
     return;
   }
-  const labels = SHARE_LINKS.map((link, i) => `
+  const labels = SHARE_LINKS.map((link, i) => {
+    const canSwap = link.platform === "xhs" || link.platform === "rednote";
+    const swapTarget = link.platform === "rednote" ? "xhs" : "rednote";
+    const swapLabel = swapTarget === "rednote" ? "转为海外小红书" : "转为国内小红书";
+    return `
     <label style="display:flex;align-items:flex-start;gap:8px;margin-top:8px;cursor:pointer">
       <input type="radio" name="sd-link" value="${i}" ${i === SHARE_LINK_INDEX ? "checked" : ""}
         onchange="setShareLinkIndex(this.value)" style="width:auto;margin-top:3px">
-      <span><b>${esc(link.platform === "generic" ? "通用站点" : (PF_NAME[link.platform] || link.platform))}</b>
-      · ${esc(link.host)}<br><code style="word-break:break-all">${esc(link.url)}</code></span>
-    </label>`).join("");
+      <span style="flex:1;min-width:0">
+        <span style="display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <b>${esc(link.platform === "generic" ? "通用站点" : (PF_NAME[link.platform] || link.platform))}</b>
+          <span>· ${esc(link.host)}</span>
+          ${canSwap ? `<button type="button" class="ghost sm sd-convert-btn" onclick="event.preventDefault();event.stopPropagation();convertShareCandidateLink(${i}, '${swapTarget}', this)">${swapLabel}</button>` : ""}
+        </span>
+        <br><code style="word-break:break-all">${esc(link.url)}</code>
+      </span>
+    </label>`;
+  }).join("");
   box.style.display = "block";
   const multiHint = SHARE_LINKS.length > 1
     ? ` <span class="mut" style="font-weight:400;font-size:12px">（当前仅下载选中的 1 条；若要全下请开启「全部链接」，或点右上角「清空」重新粘贴）</span>`
@@ -13035,19 +13088,59 @@ function handleShareTextPaste() {
 
 async function parseShareLinks(button = null, options = {}) {
   const quiet = !!options.quiet;
+  const skipAutoConvert = !!options.skipAutoConvert;
   const text = $("sd-text").value.trim();
   if (!text) { if (!quiet) toast("请粘贴分享链接或完整分享文案", "err"); return null; }
   const btn = button || (quiet ? null : evtBtn());
   $("sd-msg").textContent = "正在清洗文案并识别链接…";
   const work = async () => {
     try {
-      const result = await api("/api/share-download/links", {
+      let result = await api("/api/share-download/links", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ share_text: text }),
       });
-      SHARE_SOURCE = text;
+      let convertedNote = "";
+      const activePf = !GLOBAL_MODE && (PLATFORM === "rednote" || PLATFORM === "xhs") ? PLATFORM : "";
+      if (!skipAutoConvert && activePf && Array.isArray(result.links) && result.links.length) {
+        const siblingPf = activePf === "rednote" ? "xhs" : "rednote";
+        const convertible = result.links.filter(item => item.platform === siblingPf);
+        if (convertible.length) {
+          $("sd-msg").textContent = `正在将链接自动转化为${PF_NAME[activePf]}标准链接…`;
+          try {
+            const convRes = await api("/api/links/convert", {
+              method: "POST", headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                raw_input: convertible.map(item => item.url).join("\n"),
+                target_platform: activePf,
+                keep_xsec_token: true,
+                limit: convertible.length,
+              }),
+            });
+            const okItems = (convRes?.items || []).filter(it => it.ok && it.converted_url);
+            if (okItems.length) {
+              let updated = $("sd-text").value;
+              for (const it of okItems) {
+                if (it.original_url && updated.includes(it.original_url)) {
+                  updated = updated.replace(it.original_url, it.converted_url);
+                } else if (okItems.length === 1 && result.links.length === 1) {
+                  updated = it.converted_url;
+                }
+              }
+              $("sd-text").value = updated;
+              result = await api("/api/share-download/links", {
+                method: "POST", headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ share_text: updated }),
+              });
+              convertedNote = okItems.length === 1
+                ? `${okItems[0].summary} ✓`
+                : `已自动转化 ${okItems.length} 条链接为${PF_NAME[activePf]}标准链接 ✓`;
+            }
+          } catch (convErr) {}
+        }
+      }
+      SHARE_SOURCE = $("sd-text").value.trim();
       renderShareLinks(result.links);
-      $("sd-msg").textContent = result.count ? `已自动识别 ${result.count} 条链接 ✓` : "未识别到链接";
+      $("sd-msg").textContent = convertedNote || (result.count ? `已自动识别 ${result.count} 条链接 ✓` : "未识别到链接");
       if (!result.count && !quiet) toast("没有识别到 http(s) 链接", "err");
       return result;
     } catch (e) {
@@ -14302,6 +14395,7 @@ function renderChannelRows() {
 async function refreshChannels() {
   const cs = await api("/api/notifications");
   CHANNELS = Array.isArray(cs) ? cs : [];
+  if (typeof syncMonitorNotifyEditors === "function") syncMonitorNotifyEditors(true);
   renderChannelRows();
   if (!N_HISTORY_LOADED) refreshNotificationHistory(true);
 }
@@ -16704,11 +16798,598 @@ async function exportCollection(jobId, explicitBtn = null) {
   });
 }
 
+// 12b-monitor-notify.js — 全平台监控任务统一通知渠道与通知内容数据配置组件（主页作品 / 评论 / 弹幕）。
+const _MN_FALLBACK_SCHEMAS = {
+  monitor: {
+    kind: "monitor",
+    label: "主页作品监控",
+    event_key: "new_work",
+    event_label: "主页新作品",
+    default_max_items: 6,
+    default_text_limit: 60,
+    default_fields: ["platform", "media_type", "work_desc", "metrics", "publish_time", "work_url"],
+    fields: [
+      { key: "platform", label: "平台标签", desc: "标题显示平台名（如 [小红书]）", default: true },
+      { key: "media_type", label: "作品类型", desc: "标注 [视频] 或 [图集]", default: true },
+      { key: "work_desc", label: "作品标题/文案", desc: "作品描述正文摘要", default: true },
+      { key: "work_id", label: "作品 ID", desc: "平台作品/笔记唯一编号", default: false },
+      { key: "metrics", label: "互动数据", desc: "作品点赞数、评论数", default: true },
+      { key: "publish_time", label: "发布时间", desc: "作品发布时间戳（北京时间）", default: true },
+      { key: "duration", label: "视频时长", desc: "视频长度（秒/分秒）", default: false },
+      { key: "work_url", label: "作品直达链接", desc: "附带渠道原生直达链接 /「查看详情」按钮（不重复拼接正文）", default: true },
+      { key: "monitor_meta", label: "监控分组/标签", desc: "附带管理别名、分组与标签信息", default: false },
+    ],
+  },
+  comment: {
+    kind: "comment",
+    label: "评论监控",
+    event_key: "new_comment",
+    event_label: "新评论提醒",
+    default_max_items: 6,
+    default_text_limit: 60,
+    default_fields: ["platform", "work_desc", "work_id", "user_nickname", "comment_text", "ip_label", "comment_time", "work_url"],
+    fields: [
+      { key: "platform", label: "平台标签", desc: "标题显示平台名（如 [小红书]）", default: true },
+      { key: "work_desc", label: "所属作品标题", desc: "展示产生新评论的作品/笔记标题", default: true },
+      { key: "work_id", label: "所属作品 ID", desc: "展示作品/笔记编号", default: true },
+      { key: "user_nickname", label: "评论人昵称", desc: "发表评论的用户名称", default: true },
+      { key: "user_url", label: "评论人主页链接", desc: "附带评论发表者的主页直达链接（平台支持时显示）", default: false },
+      { key: "comment_text", label: "评论正文", desc: "新评论具体内容", default: true },
+      { key: "ip_label", label: "IP 属地", desc: "平台返回的评论用户地区标签", default: true },
+      { key: "like_count", label: "评论点赞数", desc: "该条评论当前获赞数", default: false },
+      { key: "comment_time", label: "评论时间", desc: "评论发表时间", default: true },
+      { key: "reply_tag", label: "回复标识", desc: "标注主评论或二级回复", default: false },
+      { key: "work_url", label: "作品直达链接", desc: "附带渠道原生直达链接 /「查看详情」按钮（不重复拼接正文）", default: true },
+      { key: "monitor_meta", label: "监控分组/标签", desc: "附带管理别名、分组与标签信息", default: false },
+    ],
+  },
+  danmaku: {
+    kind: "danmaku",
+    label: "弹幕监控",
+    event_key: "new_danmaku",
+    event_label: "新弹幕提醒",
+    default_max_items: 6,
+    default_text_limit: 60,
+    default_fields: ["platform", "work_desc", "video_time", "user_nickname", "danmaku_text", "work_url"],
+    fields: [
+      { key: "platform", label: "平台标签", desc: "标题显示平台名（抖音 / 哔哩哔哩）", default: true },
+      { key: "work_desc", label: "所属视频标题", desc: "产生新弹幕的视频标题", default: true },
+      { key: "work_id", label: "所属视频 ID", desc: "视频 BV 号或作品 ID", default: false },
+      { key: "video_time", label: "视频时间点", desc: "弹幕在播放进度条中的位置（如 01:25）", default: true },
+      { key: "user_nickname", label: "发送人昵称", desc: "发送弹幕的用户名称", default: true },
+      { key: "danmaku_text", label: "弹幕正文", desc: "弹幕内容", default: true },
+      { key: "like_count", label: "弹幕点赞数", desc: "该条弹幕点赞数", default: false },
+      { key: "send_time", label: "发送时间", desc: "弹幕发送时间戳", default: false },
+      { key: "work_url", label: "视频直达链接", desc: "附带渠道原生直达链接 /「查看详情」按钮（不重复拼接正文）", default: true },
+      { key: "monitor_meta", label: "监控分组/标签", desc: "附带管理别名、分组与标签信息", default: false },
+    ],
+  },
+};
+
+let _MN_SCHEMAS = _MN_FALLBACK_SCHEMAS;
+let _MN_CHANNELS_LOADED = false;
+let _MN_LOADING_PROMISE = null;
+const _MN_STATES = new Map();
+
+function _mnSchema(kind) {
+  return (_MN_SCHEMAS && _MN_SCHEMAS[kind]) || _MN_FALLBACK_SCHEMAS[kind] || _MN_FALLBACK_SCHEMAS.monitor;
+}
+
+function _mnNormalizeState(kind, initial = {}) {
+  const schema = _mnSchema(kind);
+  const rawPayload = (initial && typeof initial.notify_payload === "object" && initial.notify_payload) || {};
+  const validKeys = new Set((schema.fields || []).map(f => f.key));
+  const rawFields = Array.isArray(rawPayload.fields) ? rawPayload.fields.filter(k => validKeys.has(k)) : null;
+  const fields = (rawFields && rawFields.length) ? rawFields : [...(schema.default_fields || [])];
+  const rawIds = Array.isArray(initial.notify_channel_ids) ? initial.notify_channel_ids : [];
+  const channelIds = [...new Set(rawIds.map(x => Number(x)).filter(n => Number.isInteger(n) && n > 0))];
+  const maxItems = Math.max(1, Math.min(20, Number(rawPayload.max_items || schema.default_max_items || 6) || 6));
+  const textLimit = Math.max(20, Math.min(300, Number(rawPayload.text_limit || schema.default_text_limit || 60) || 60));
+  return {
+    kind,
+    platform: initial.platform || (typeof PLATFORM !== "undefined" ? PLATFORM : "douyin"),
+    notify_enabled: initial.notify_enabled !== false,
+    notify_channel_ids: channelIds,
+    notify_payload: {
+      title_prefix: String(rawPayload.title_prefix || "").trim().slice(0, 40),
+      max_items: maxItems,
+      text_limit: textLimit,
+      fields,
+    },
+  };
+}
+
+async function ensureMonitorNotifyData(force = false) {
+  if (!force && _MN_CHANNELS_LOADED) return;
+  if (_MN_LOADING_PROMISE) return _MN_LOADING_PROMISE;
+  _MN_LOADING_PROMISE = (async () => {
+    try {
+      const [cs, meta] = await Promise.all([
+        api("/api/notifications", { quiet: true }).catch(() => null),
+        api("/api/notifications/meta", { quiet: true }).catch(() => null),
+      ]);
+      if (Array.isArray(cs)) {
+        CHANNELS = cs;
+        _MN_CHANNELS_LOADED = true;
+      }
+      if (meta && meta.monitor_notify_schemas && typeof meta.monitor_notify_schemas === "object") {
+        _MN_SCHEMAS = { ..._MN_FALLBACK_SCHEMAS, ...meta.monitor_notify_schemas };
+      }
+      syncMonitorNotifyEditors();
+    } finally {
+      _MN_LOADING_PROMISE = null;
+    }
+  })();
+  return _MN_LOADING_PROMISE;
+}
+
+function _mnPreviewText(state) {
+  const pf = state.platform || (typeof PLATFORM !== "undefined" ? PLATFORM : "douyin");
+  const pfLabel = (typeof PF_NAME !== "undefined" && PF_NAME[pf]) || pf || "平台";
+  const p = state.notify_payload;
+  const fset = new Set(p.fields || []);
+  const maxItems = Math.max(1, Math.min(20, Number(p.max_items || 6) || 6));
+  const trim = (s, lim) => {
+    const t = String(s || "").trim();
+    return t.length <= lim ? t : t.slice(0, Math.max(1, lim - 1)).trimEnd() + "…";
+  };
+  const prefix = p.title_prefix ? `【${p.title_prefix}】` : "";
+  const pfTag = fset.has("platform") ? `[${pfLabel}] ` : "";
+  const sampleUrl = ({
+    xhs: "https://www.xiaohongshu.com/explore/67a1b2c3d4e5f6a7b8c9d0e1",
+    rednote: "https://www.rednote.com/zh/discovery/item/67a1b2c3d4e5f6a7b8c9d0e1",
+    douyin: "https://www.douyin.com/video/7481234567890123456",
+    kuaishou: "https://www.kuaishou.com/short-video/3xabc123def456",
+    bilibili: "https://www.bilibili.com/video/BV1xx411c7mD",
+    tiktok: "https://www.tiktok.com/@creator/video/7481234567890123456",
+    instagram: "https://www.instagram.com/p/C8Example01/",
+    twitter: "https://x.com/creator/status/1890123456789012345",
+    facebook: "https://www.facebook.com/permalink.php?story_fbid=1234567890",
+    youtube: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+    shipinhao: "https://channels.weixin.qq.com/web/pages/feed?oid=123456&nid=abc",
+  })[pf] || "https://example.com/work/123";
+
+  const hasUrl = fset.has("work_url");
+  const metaLine = fset.has("monitor_meta") ? "归类：别名 重点竞品 · 分组 核心盯盘 · 标签 高意向" : "";
+
+  if (state.kind === "monitor") {
+    const samples = [
+      { mtype: "[视频]", desc: "春季新品实测分享，附避坑清单与选购建议", wid: "67a1b2c3", likes: "1.2万", comments: "328", dur: "1:42", pt: "12-17 10:30" },
+      { mtype: "[图集]", desc: "2026 春季通勤穿搭 6 套实拍对比", wid: "67a1b2c4", likes: "3,420", comments: "89", dur: "", pt: "12-17 09:15" },
+    ];
+    const title = `${prefix}${pfTag}新作品 +${samples.length} · 示例博主`;
+    const sections = [];
+    if (metaLine) sections.push(metaLine);
+    const shown = samples.slice(0, maxItems);
+    for (const s of shown) {
+      const headParts = [];
+      if (fset.has("media_type")) headParts.push(s.mtype);
+      if (fset.has("work_desc")) headParts.push(trim(s.desc, p.text_limit));
+      const bits = [];
+      if (fset.has("metrics")) { bits.push(`赞 ${s.likes}`); bits.push(`评 ${s.comments}`); }
+      if (fset.has("duration") && s.dur) bits.push(`时长 ${s.dur}`);
+      if (fset.has("publish_time")) bits.push(s.pt);
+      if (fset.has("work_id")) bits.push(`ID ${s.wid}`);
+      const headline = headParts.join(" ").trim();
+      if (headline && bits.length) sections.push(`▸ ${headline}\n${bits.join(" · ")}`);
+      else if (headline) sections.push(`▸ ${headline}`);
+      else if (bits.length) sections.push(`▸ ${bits.join(" · ")}`);
+      else sections.push(`▸ ${s.wid}`);
+    }
+    if (samples.length > shown.length) {
+      sections.push(`… 另有 ${samples.length - shown.length} 个未展开（共 ${samples.length} 个）`);
+    }
+    return { title, body: sections.join("\n\n") || title, hasUrl, url: hasUrl ? sampleUrl : "" };
+  }
+
+  if (state.kind === "comment") {
+    const sampleUserUrl = ({
+      xhs: "https://www.xiaohongshu.com/user/profile/5f1a2b3c4d5e6f7a8b9c0d1e",
+      rednote: "https://www.rednote.com/user/profile/5f1a2b3c4d5e6f7a8b9c0d1e",
+      douyin: "https://www.douyin.com/user/MS4wLjABAAAAExampleUser",
+      kuaishou: "https://www.kuaishou.com/profile/3xuser123456",
+      bilibili: "https://space.bilibili.com/12345678",
+      tiktok: "https://www.tiktok.com/@sample_user",
+      instagram: "https://www.instagram.com/sample_user/",
+      twitter: "https://x.com/sample_user",
+      facebook: "https://www.facebook.com/sample.user",
+      youtube: "https://www.youtube.com/@sample_user",
+      shipinhao: "",
+    })[pf] ?? "https://example.com/user/sample";
+    const samples = [
+      { reply: "[主评]", nick: "林小姐", ip: "上海", likes: "18", ct: "12-17 10:35", text: "请问这个在哪里买呀？有团购链接或者价格表吗，想入手！" },
+      { reply: "[回复]", nick: "陈先生", ip: "广东", likes: "", ct: "12-17 10:32", text: "实测版型和面料都很舒服，已经回购第二件了" },
+    ];
+    const totalCount = 3;
+    const title = `${prefix}${pfTag}新评论 +${totalCount} · 示例博主`;
+    const headerLines = [];
+    if (fset.has("work_desc")) headerLines.push(`作品：${trim("春季新品实测分享，附避坑清单与选购建议", Math.max(24, Math.min(48, p.text_limit)))}`);
+    if (fset.has("work_id")) headerLines.push("ID：67a1b2c3d4e5f6a7b8c9d0e1");
+    if (metaLine) headerLines.push(metaLine);
+    const sections = [];
+    if (headerLines.length) sections.push(headerLines.join("\n"));
+    const shown = samples.slice(0, maxItems);
+    for (const s of shown) {
+      const lead = [];
+      if (fset.has("reply_tag")) lead.push(s.reply);
+      if (fset.has("user_nickname")) lead.push(s.nick);
+      const bits = [];
+      if (lead.length) bits.push(lead.join(" "));
+      if (fset.has("ip_label") && s.ip) bits.push(s.ip);
+      if (fset.has("like_count") && s.likes) bits.push(`赞 ${s.likes}`);
+      if (fset.has("comment_time") && s.ct) bits.push(s.ct);
+      const metaHead = bits.join(" · ");
+      const txt = fset.has("comment_text") ? trim(s.text, p.text_limit) : "";
+      let block = "▸ 新评论";
+      if (metaHead && txt) block = `▸ ${metaHead}\n${txt}`;
+      else if (txt) block = `▸ ${txt}`;
+      else if (metaHead) block = `▸ ${metaHead}`;
+      if (fset.has("user_url") && sampleUserUrl) block += `\n主页：${sampleUserUrl}`;
+      sections.push(block);
+    }
+    const remaining = Math.max(0, totalCount - shown.length);
+    if (remaining > 0 && maxItems < totalCount) {
+      sections.push(`… 另有 ${remaining} 条未展开（共 ${totalCount} 条）`);
+    }
+    return { title, body: sections.join("\n\n") || title, hasUrl, url: hasUrl ? sampleUrl : "" };
+  }
+
+  const samples = [
+    { stamp: "01:25", nick: "观众A", likes: "12", st: "12-17 10:36", text: "这段对比太真实了，求同款型号！" },
+    { stamp: "03:40", nick: "观众B", likes: "", st: "12-17 10:38", text: "这个价位确实性价比拉满" },
+  ];
+  const title = `${prefix}${pfTag}新弹幕 +${samples.length} · 新品开箱实测`;
+  const headerLines = [];
+  if (fset.has("work_desc")) headerLines.push(`视频：${trim("新品开箱完整实测", Math.max(24, Math.min(48, p.text_limit)))}`);
+  if (fset.has("work_id")) headerLines.push("ID：BV1xx411c7mD");
+  if (metaLine) headerLines.push(metaLine);
+  const sections = [];
+  if (headerLines.length) sections.push(headerLines.join("\n"));
+  const shown = samples.slice(0, maxItems);
+  for (const s of shown) {
+    const bits = [];
+    if (fset.has("video_time")) bits.push(s.stamp);
+    if (fset.has("user_nickname")) bits.push(s.nick);
+    if (fset.has("like_count") && s.likes) bits.push(`赞 ${s.likes}`);
+    if (fset.has("send_time") && s.st) bits.push(s.st);
+    const metaHead = bits.join(" · ");
+    const txt = fset.has("danmaku_text") ? trim(s.text, p.text_limit) : "";
+    if (metaHead && txt) sections.push(`▸ ${metaHead}\n${txt}`);
+    else if (txt) sections.push(`▸ ${txt}`);
+    else if (metaHead) sections.push(`▸ ${metaHead}`);
+    else sections.push("▸ 新弹幕");
+  }
+  if (samples.length > shown.length) {
+    sections.push(`… 另有 ${samples.length - shown.length} 条未展开（共 ${samples.length} 条）`);
+  }
+  return { title, body: sections.join("\n\n") || title, hasUrl, url: hasUrl ? sampleUrl : "" };
+}
+
+function _mnJumpToNotifications() {
+  if ($("uimodal") && getComputedStyle($("uimodal")).display !== "none" && typeof uiModalCancel === "function") {
+    try { uiModalCancel(); } catch {}
+  }
+  if (typeof switchTab === "function") switchTab("notifications", true);
+}
+
+function _renderMonitorNotifyEditor(containerId) {
+  const host = $(containerId);
+  const state = _MN_STATES.get(containerId);
+  if (!host || !state) return;
+  const schema = _mnSchema(state.kind);
+  const channels = Array.isArray(CHANNELS) ? CHANNELS : [];
+  const enabledOn = state.notify_enabled !== false;
+  const selectedCh = new Set(state.notify_channel_ids || []);
+  const selectedFields = new Set(state.notify_payload.fields || []);
+  const preview = _mnPreviewText(state);
+  const typeTag = { feishu: "飞书", dingtalk: "钉钉", bark: "Bark", telegram: "TG" };
+
+  const channelHtml = channels.length === 0
+    ? `<div class="mn-empty-hint">尚未配置外部通知渠道（飞书 / 钉钉 / Bark / Telegram），请先前往「通知渠道」添加；未指定渠道时默认广播给所有订阅「${esc(schema.event_label)}」的渠道。</div>`
+    : `<div class="gm-channel-chips">
+        ${channels.map(ch => {
+          const active = selectedCh.has(ch.id);
+          const tName = typeTag[ch.type] || ch.type || "";
+          return `<button type="button" class="gm-pill sm${active ? " is-active" : ""}" data-mn-ch="${ch.id}"${!ch.enabled ? " disabled" : ""} title="${esc((ch.name || tName) + (ch.enabled ? "" : "（渠道已停用）"))}">
+            ${ic(active ? "i-check" : "i-bell")}<span>${esc(ch.name || tName)}${!ch.enabled ? "（已停用）" : ""}</span>
+          </button>`;
+        }).join("")}
+      </div>`;
+
+  const fieldsHtml = `<div class="mn-field-chips">
+    ${(schema.fields || []).map(f => {
+      const active = selectedFields.has(f.key);
+      return `<button type="button" class="gm-pill sm${active ? " is-active" : ""}" data-mn-field="${esc(f.key)}" title="${esc(f.desc || f.label)}">
+        ${ic(active ? "i-check" : "i-plus")}<span>${esc(f.label)}</span>
+      </button>`;
+    }).join("")}
+  </div>`;
+
+  host.innerHTML = `<div class="mn-panel">
+    <label class="switch-row mn-switch">
+      <input type="checkbox" data-mn-enabled${enabledOn ? " checked" : ""}>
+      <span class="switch-copy">
+        <b>有新数据入库时推送消息通知</b>
+        <span>${enabledOn ? "关闭后仅静默入库记录，不触发外部渠道与 Webhook 推送" : "当前已关闭推送，仅在软件内静默记录数据"}</span>
+      </span>
+    </label>
+    ${enabledOn ? `
+    <div class="mn-section">
+      <div class="mn-sec-head">
+        <span class="mn-sec-title">指定通知渠道 <small>${selectedCh.size ? `已定向选择 ${selectedCh.size} 个渠道` : `不选则推送给所有订阅「${esc(schema.event_label)}」的已启用渠道`}</small></span>
+        <div class="mn-sec-actions">
+          ${selectedCh.size ? `<button type="button" class="ghost sm" data-mn-clear-ch>改为全部订阅</button>` : ""}
+          <button type="button" class="ghost sm" data-mn-manage-ch>管理渠道</button>
+        </div>
+      </div>
+      ${channelHtml}
+    </div>
+    <div class="mn-section">
+      <div class="mn-sec-head">
+        <span class="mn-sec-title">通知内容数据信息 <small>自由勾选推送消息里携带的数据项（已选 ${selectedFields.size} 项）</small></span>
+        <button type="button" class="ghost sm" data-mn-reset-payload>恢复默认</button>
+      </div>
+      ${fieldsHtml}
+      <div class="form-grid cols-3 mn-payload-inputs">
+        <div class="form-field">
+          <label for="${esc(containerId)}-prefix">自定义标题前缀（可选）</label>
+          <input id="${esc(containerId)}-prefix" data-mn-prefix maxlength="40" value="${esc(state.notify_payload.title_prefix || "")}" placeholder="如：高意向线索 / 竞品监测">
+        </div>
+        <div class="form-field">
+          <label for="${esc(containerId)}-max">单次最多展示条数</label>
+          <input id="${esc(containerId)}-max" data-mn-max type="number" min="1" max="20" step="1" inputmode="numeric" value="${state.notify_payload.max_items}">
+          <div class="field-help">1 ~ 20 条，超出自动汇总</div>
+        </div>
+        <div class="form-field">
+          <label for="${esc(containerId)}-limit">单条文案字数上限</label>
+          <input id="${esc(containerId)}-limit" data-mn-limit type="number" min="20" max="300" step="10" inputmode="numeric" value="${state.notify_payload.text_limit}">
+          <div class="field-help">20 ~ 300 字，避免刷屏</div>
+        </div>
+      </div>
+    </div>
+    <div class="mn-preview" aria-live="polite">
+      <div class="mn-preview-head">
+        <span>${ic("i-eye")} 推送样式实时预览（与 Bark / 飞书 / 钉钉 / TG 实收一致）</span>
+        ${preview.hasUrl ? `<span class="mn-preview-tag">${ic("i-link")} 底部附带直达跳转</span>` : `<span class="mn-preview-tag is-mut">不附带外链</span>`}
+      </div>
+      <div class="mn-preview-card">
+        <div class="mn-preview-title" data-mn-prev-title>${esc(preview.title)}</div>
+        <pre class="mn-preview-body" data-mn-prev-body>${esc(preview.body)}</pre>
+        ${preview.hasUrl ? `<div class="mn-preview-link" data-mn-prev-link>${ic("i-link")}<span class="mn-preview-link-label">查看详情</span><span class="mn-preview-link-url">${esc(preview.url)}</span></div>` : ""}
+      </div>
+    </div>` : ""}
+  </div>`;
+
+  const enabledInput = host.querySelector("[data-mn-enabled]");
+  if (enabledInput) {
+    enabledInput.addEventListener("change", () => {
+      state.notify_enabled = Boolean(enabledInput.checked);
+      _renderMonitorNotifyEditor(containerId);
+    });
+  }
+  host.querySelectorAll("[data-mn-ch]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const cid = Number(btn.dataset.mnCh);
+      if (!cid) return;
+      const list = state.notify_channel_ids || [];
+      state.notify_channel_ids = list.includes(cid) ? list.filter(x => x !== cid) : [...list, cid];
+      _renderMonitorNotifyEditor(containerId);
+    });
+  });
+  const clearChBtn = host.querySelector("[data-mn-clear-ch]");
+  if (clearChBtn) {
+    clearChBtn.addEventListener("click", () => {
+      state.notify_channel_ids = [];
+      _renderMonitorNotifyEditor(containerId);
+    });
+  }
+  const manageChBtn = host.querySelector("[data-mn-manage-ch]");
+  if (manageChBtn) {
+    manageChBtn.addEventListener("click", _mnJumpToNotifications);
+  }
+  host.querySelectorAll("[data-mn-field]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const key = btn.dataset.mnField;
+      if (!key) return;
+      const cur = state.notify_payload.fields || [];
+      if (cur.includes(key)) {
+        if (cur.length <= 1) {
+          toast("请至少保留一项通知内容数据字段", "err");
+          return;
+        }
+        state.notify_payload.fields = cur.filter(k => k !== key);
+      } else {
+        const order = (schema.fields || []).map(f => f.key);
+        const set = new Set([...cur, key]);
+        state.notify_payload.fields = order.filter(k => set.has(k));
+      }
+      _renderMonitorNotifyEditor(containerId);
+    });
+  });
+  const resetPayloadBtn = host.querySelector("[data-mn-reset-payload]");
+  if (resetPayloadBtn) {
+    resetPayloadBtn.addEventListener("click", () => {
+      state.notify_payload = {
+        title_prefix: "",
+        max_items: schema.default_max_items || 6,
+        text_limit: schema.default_text_limit || 60,
+        fields: [...(schema.default_fields || [])],
+      };
+      _renderMonitorNotifyEditor(containerId);
+    });
+  }
+  const syncLivePreview = () => {
+    const pv = _mnPreviewText(state);
+    const tEl = host.querySelector("[data-mn-prev-title]");
+    const bEl = host.querySelector("[data-mn-prev-body]");
+    if (tEl) tEl.textContent = pv.title;
+    if (bEl) bEl.textContent = pv.body;
+  };
+  const prefixEl = host.querySelector("[data-mn-prefix]");
+  if (prefixEl) {
+    prefixEl.addEventListener("input", () => {
+      state.notify_payload.title_prefix = prefixEl.value.trim().slice(0, 40);
+      syncLivePreview();
+    });
+  }
+  const maxEl = host.querySelector("[data-mn-max]");
+  if (maxEl) {
+    maxEl.addEventListener("input", () => {
+      const n = Number(maxEl.value);
+      if (Number.isFinite(n) && n >= 1 && n <= 20) {
+        state.notify_payload.max_items = Math.round(n);
+        syncLivePreview();
+      }
+    });
+    maxEl.addEventListener("change", () => {
+      const n = Math.max(1, Math.min(20, Math.round(Number(maxEl.value) || schema.default_max_items || 6)));
+      state.notify_payload.max_items = n;
+      maxEl.value = String(n);
+      syncLivePreview();
+    });
+  }
+  const limitEl = host.querySelector("[data-mn-limit]");
+  if (limitEl) {
+    limitEl.addEventListener("input", () => {
+      const n = Number(limitEl.value);
+      if (Number.isFinite(n) && n >= 20 && n <= 300) {
+        state.notify_payload.text_limit = Math.round(n);
+        syncLivePreview();
+      }
+    });
+    limitEl.addEventListener("change", () => {
+      const n = Math.max(20, Math.min(300, Math.round(Number(limitEl.value) || schema.default_text_limit || 60)));
+      state.notify_payload.text_limit = n;
+      limitEl.value = String(n);
+      syncLivePreview();
+    });
+  }
+}
+
+function mountMonitorNotifyEditor(containerId, kind, initial = {}) {
+  const state = _mnNormalizeState(kind, initial);
+  _MN_STATES.set(containerId, state);
+  _renderMonitorNotifyEditor(containerId);
+  if (!_MN_CHANNELS_LOADED) ensureMonitorNotifyData(false);
+}
+
+function readMonitorNotifyEditor(containerId) {
+  const state = _MN_STATES.get(containerId);
+  if (!state) {
+    return { notify_enabled: true, notify_channel_ids: [], notify_payload: null };
+  }
+  const schema = _mnSchema(state.kind);
+  return {
+    notify_enabled: Boolean(state.notify_enabled),
+    notify_channel_ids: [...(state.notify_channel_ids || [])],
+    notify_payload: {
+      title_prefix: String(state.notify_payload.title_prefix || "").trim().slice(0, 40),
+      max_items: Math.max(1, Math.min(20, Math.round(Number(state.notify_payload.max_items) || schema.default_max_items || 6))),
+      text_limit: Math.max(20, Math.min(300, Math.round(Number(state.notify_payload.text_limit) || schema.default_text_limit || 60))),
+      fields: (state.notify_payload.fields && state.notify_payload.fields.length)
+        ? [...state.notify_payload.fields]
+        : [...(schema.default_fields || [])],
+    },
+  };
+}
+
+function resetMonitorNotifyEditor(containerId, kind) {
+  mountMonitorNotifyEditor(containerId, kind, {
+    platform: typeof PLATFORM !== "undefined" ? PLATFORM : "douyin",
+    notify_enabled: true,
+    notify_channel_ids: [],
+    notify_payload: null,
+  });
+}
+
+function syncMonitorNotifyEditors(markChannelsLoaded = false) {
+  if (markChannelsLoaded) _MN_CHANNELS_LOADED = true;
+  for (const [containerId, state] of _MN_STATES.entries()) {
+    if (!$(containerId)) {
+      _MN_STATES.delete(containerId);
+      continue;
+    }
+    if (["t-notify-cfg", "w-notify-cfg", "d-w-notify-cfg"].includes(containerId) && typeof PLATFORM !== "undefined") {
+      state.platform = PLATFORM;
+    }
+    _renderMonitorNotifyEditor(containerId);
+  }
+}
+
+function initInlineMonitorNotifyEditors() {
+  const pairs = [
+    ["t-notify-cfg", "monitor"],
+    ["w-notify-cfg", "comment"],
+    ["d-w-notify-cfg", "danmaku"],
+  ];
+  for (const [id, kind] of pairs) {
+    if ($(id) && !_MN_STATES.has(id)) {
+      mountMonitorNotifyEditor(id, kind, {
+        platform: typeof PLATFORM !== "undefined" ? PLATFORM : "douyin",
+      });
+    } else if ($(id) && _MN_STATES.has(id)) {
+      const st = _MN_STATES.get(id);
+      if (typeof PLATFORM !== "undefined" && st.platform !== PLATFORM) {
+        st.platform = PLATFORM;
+        _renderMonitorNotifyEditor(id);
+      }
+    }
+  }
+  ensureMonitorNotifyData(false);
+}
+
+function monitorNotifyRowBadge(item) {
+  if (!item) return "";
+  if (item.notify_enabled === false) {
+    return `<div class="mn-row-badge is-muted" title="已关闭此监控的消息通知，仅静默记录">${ic("i-bell")}<span>通知已关闭</span></div>`;
+  }
+  const bound = Array.isArray(item.bound_channels) ? item.bound_channels : [];
+  const ids = Array.isArray(item.notify_channel_ids) ? item.notify_channel_ids : [];
+  const prefix = String(item.notify_payload?.title_prefix || "").trim();
+  if (bound.length > 0) {
+    const names = bound.slice(0, 2).map(c => c.name || c.type).join("、");
+    const extra = bound.length > 2 ? ` 等 ${bound.length} 个` : "";
+    const tip = bound.map(c => (c.name || c.type) + (c.enabled === false ? "(停用)" : "")).join("、");
+    return `<div class="mn-row-badge is-targeted" title="定向推送渠道：${esc(tip)}">${ic("i-bell")}<span>推送：${esc(names)}${extra}${prefix ? ` · ${esc(prefix)}` : ""}</span></div>`;
+  }
+  if (ids.length > 0) {
+    return `<div class="mn-row-badge is-warn" title="指定的通知渠道可能已被删除，请点击「编辑」重新选择">${ic("i-bell")}<span>指定渠道已失效</span></div>`;
+  }
+  if (prefix) {
+    return `<div class="mn-row-badge" title="全部订阅渠道 · 标题前缀：${esc(prefix)}">${ic("i-bell")}<span>前缀：${esc(prefix)}</span></div>`;
+  }
+  return "";
+}
+
 // 13-monitors-contents.js — 主页作品监控目标管理、已捕获内容库检索、批量操作与本地文件定位。
+let _MON_BATCH_MODE = false;
+function toggleMonitorBatchMode(force) {
+  _MON_BATCH_MODE = typeof force === "boolean" ? force : !_MON_BATCH_MODE;
+  const singleWrap = $("t-single-wrap"), batchWrap = $("t-batch-wrap"), btn = $("t-batch-toggle");
+  const aliasInput = $("t-alias"), feedback = $("t-url-feedback");
+  if (singleWrap) singleWrap.hidden = _MON_BATCH_MODE;
+  if (batchWrap) batchWrap.hidden = !_MON_BATCH_MODE;
+  if (btn) {
+    btn.classList.toggle("is-active", _MON_BATCH_MODE);
+    const label = btn.querySelector("span");
+    if (label) label.textContent = _MON_BATCH_MODE ? "返回单条输入" : "多行批量导入";
+  }
+  if (aliasInput) {
+    aliasInput.disabled = _MON_BATCH_MODE;
+    if (_MON_BATCH_MODE) aliasInput.value = "";
+    aliasInput.placeholder = _MON_BATCH_MODE ? "批量导入时跳过管理别名" : "如：体育主号";
+  }
+  if (feedback) {
+    feedback.textContent = _MON_BATCH_MODE
+      ? "每行一条创作者主页链接、分享文案或 ID（最多 100 条），共用下方账号、频率、下载与通知配置，重复项自动跳过"
+      : "支持完整分享文案、主页长链、平台短链或用户 ID";
+  }
+  if (_MON_BATCH_MODE) $("t-urls-batch")?.focus();
+  else $("t-url")?.focus();
+}
 async function addMonitor() {
   const btn = evtBtn() || document.querySelector('button[onclick="addMonitor()"]');
   if (btn?.disabled) return;
-  if (!$("t-url").value.trim()) { toast("请输入创作者主页链接 / 短链 / ID", "err"); $("t-url").focus(); return; }
   const platform = PLATFORM;
   const account = $("t-acc").value;
   if (MONITOR_ACCOUNT_REQUIRED.includes(platform) && !account) {
@@ -16720,40 +17401,88 @@ async function addMonitor() {
   catch (error) { toast(error.message, "err"); return; }
   const invalid = checkTaskNumbers(["t-recent-days", "t-min-likes", "t-min-comments"]);
   if (invalid) { invalid.focus(); return; }
+  const downloadMode = $("t-download").value;
+  const sharedPayload = {
+    platform: PLATFORM, target_kind: "creator",
+    account_id: PLATFORM === "shipinhao" ? null : ($("t-acc").value ? +$("t-acc").value : null),
+    interval_seconds: interval,
+    initial_backfill_count: !["xhs", "rednote"].includes(PLATFORM)
+      ? ($("t-backfill").value === "" ? null : +$("t-backfill").value) : 0,
+    download_dir: downloadMode === "none" ? "" : $("t-dir").value.trim(),
+    video_quality: QUALITY_PLATFORMS.includes(PLATFORM) && downloadMode !== "none" && downloadMode !== "images" ? $("t-quality").value : "",
+    download_enabled: downloadMode !== "none",
+    media_filter: downloadMode === "none" ? "all" : downloadMode,
+    download_keywords: downloadMode === "none" ? [] : parseDownloadKeywords($("t-dl-keywords")?.value),
+    max_scrolls: +$("t-max-scrolls").value,
+    max_items_per_scan: +$("t-max-items").value,
+    record_media_filter: $("t-record-media").value,
+    recent_days: Math.max(0, +$("t-recent-days").value || 0),
+    min_like_count: Math.max(0, +$("t-min-likes").value || 0),
+    min_comment_count: Math.max(0, +$("t-min-comments").value || 0),
+    include_keywords: parseDanmakuKeywords($("t-include-keywords").value),
+    exclude_keywords: parseDanmakuKeywords($("t-exclude-keywords").value),
+    group_name: getMetaValue("t-group").trim(),
+    tags: parseTags(getMetaValue("t-tags")),
+    ...readMonitorNotifyEditor("t-notify-cfg"),
+  };
+
+  if (_MON_BATCH_MODE) {
+    const rawLines = [...new Set(
+      ($("t-urls-batch")?.value || "").split(/\r?\n/).map(s => s.trim()).filter(Boolean)
+    )];
+    if (!rawLines.length) {
+      toast("请在文本框内每行粘贴一个创作者主页链接、短链或 ID", "err");
+      $("t-urls-batch")?.focus();
+      return;
+    }
+    if (rawLines.length > 100) {
+      toast(`单次批量导入最多 100 条（当前 ${rawLines.length} 条），请分批提交`, "err");
+      return;
+    }
+    $("add-msg").textContent = `正在批量解析 ${rawLines.length} 条主页目标…`;
+    await withBusy(btn, "批量导入中", async () => {
+      try {
+        const r = await api("/api/monitors/batch", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url_or_secuids: rawLines, ...sharedPayload }),
+        });
+        const created = Number(r.created || 0);
+        const dup = Number(r.skipped_duplicate || 0);
+        const failed = Number(r.failed || 0);
+        const failedInputs = Array.isArray(r.errors) ? r.errors.map(e => e.input).filter(Boolean) : [];
+        if ($("t-urls-batch")) $("t-urls-batch").value = failed > 0 ? failedInputs.join("\n") : "";
+        const summary = `新增 ${created} 条` + (dup ? `，跳过重复 ${dup} 条` : "") + (failed ? `，失败 ${failed} 条` : "");
+        $("add-msg").textContent = summary;
+        const firstErr = failed > 0 && r.errors?.[0]?.error ? `（首个失败原因：${r.errors[0].error}）` : "";
+        toast(`批量导入完成：${summary}${firstErr}`, failed && !created ? "err" : (failed ? "info" : "ok"), failed ? 7000 : 4000);
+        if (created > 0) globalThis.CreatorHubWorkbench?.completed?.("monitors");
+      } catch (e) {
+        $("add-msg").textContent = "批量导入失败: " + e.message;
+        toast("批量导入失败:" + e.message, "err");
+      }
+      refreshMonitors();
+    });
+    return;
+  }
+
+  if (!$("t-url").value.trim()) { toast("请输入创作者主页链接 / 短链 / ID", "err"); $("t-url").focus(); return; }
   await withBusy(btn, "识别中", async () => {
     try {
       const normalizedTarget = await normalizeMonitorTarget(null, { quiet: true, toastErrors: true });
       if (!normalizedTarget || platform !== PLATFORM || account !== $("t-acc").value) return;
       const url_or_secuid = $("t-url").value.trim();
-      const downloadMode = $("t-download").value;
       $("add-msg").textContent = "解析中…";
       await api("/api/monitors", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          url_or_secuid, platform: PLATFORM, target_kind: "creator",
-          account_id: PLATFORM === "shipinhao" ? null : ($("t-acc").value ? +$("t-acc").value : null),
-          interval_seconds: interval,
-          initial_backfill_count: !["xhs", "rednote"].includes(PLATFORM)
-            ? ($("t-backfill").value === "" ? null : +$("t-backfill").value) : 0,
-          download_dir: downloadMode === "none" ? "" : $("t-dir").value.trim(),
-          video_quality: QUALITY_PLATFORMS.includes(PLATFORM) && downloadMode !== "none" && downloadMode !== "images" ? $("t-quality").value : "",
-          download_enabled: downloadMode !== "none",
-          media_filter: downloadMode === "none" ? "all" : downloadMode,
-          download_keywords: downloadMode === "none" ? [] : parseDownloadKeywords($("t-dl-keywords")?.value),
-          max_scrolls: +$("t-max-scrolls").value,
-          max_items_per_scan: +$("t-max-items").value,
-          record_media_filter: $("t-record-media").value,
-          recent_days: Math.max(0, +$("t-recent-days").value || 0),
-          min_like_count: Math.max(0, +$("t-min-likes").value || 0),
-          min_comment_count: Math.max(0, +$("t-min-comments").value || 0),
-          include_keywords: parseDanmakuKeywords($("t-include-keywords").value),
-          exclude_keywords: parseDanmakuKeywords($("t-exclude-keywords").value),
-          alias: $("t-alias").value.trim(), group_name: getMetaValue("t-group").trim(),
-          tags: parseTags(getMetaValue("t-tags")),
+          url_or_secuid,
+          ...sharedPayload,
+          alias: $("t-alias").value.trim(),
         }),
       });
       ["t-url", "t-dir", "t-alias", "t-dl-keywords"].forEach(id => { if ($(id)) $(id).value = ""; });
       setMetaValue("t-group", ""); setMetaValue("t-tags", "");
+      resetMonitorNotifyEditor("t-notify-cfg", "monitor");
       resetMonitorTargetState();
       updateTaskSummary();
       $("add-msg").textContent = "已添加 ✓";
@@ -16917,6 +17646,7 @@ async function editMonitor(id) {
         min_comment_count: Math.max(0, +$("em-min-comments").value || 0),
         include_keywords: parseDanmakuKeywords($("em-include-keywords").value),
         exclude_keywords: parseDanmakuKeywords($("em-exclude-keywords").value),
+        ...readMonitorNotifyEditor("em-notify-cfg"),
       };
       if ($("em-backfill")) result.initial_backfill_count = +$("em-backfill").value;
       return result;
@@ -16973,7 +17703,12 @@ async function editMonitor(id) {
             <input id="em-dir" value="${esc(item.download_dir || "")}" placeholder="留空跟随全局默认" autocomplete="off" spellcheck="false">
             <button type="button" class="ghost sm dir-pick-btn" onclick="pickDownloadDir('em-dir', { title: '选择监控目标下载目录' })" title="选择外部文件夹"><svg aria-hidden="true"><use href="#i-folder"/></svg><span>选择</span></button>
           </div></div>
+      </fieldset>
+      <fieldset class="monitor-config-group">
+        <legend>通知渠道与推送内容</legend>
+        <div id="em-notify-cfg"></div>
       </fieldset>`;
+    mountMonitorNotifyEditor("em-notify-cfg", "monitor", item);
     enhanceMetaControl($("em-group"), "group"); enhanceMetaControl($("em-tags"), "tags");
     setMetaValue("em-group", item.group_name || ""); setMetaValue("em-tags", itemTags(item).join(","));
     setupMonitorInterval("em-interval", item.interval_seconds || 300);
@@ -17076,6 +17811,77 @@ function updateMonSelBar() {
   const sa = $("mon-selall");
   if (sa) { sa.checked = allSel; sa.indeterminate = selectedInView > 0 && !allSel; sa.disabled = ids.length === 0; }
 }
+async function monBatchToggle(enabled) {
+  if (!selMon.size) return;
+  const ids = [...selMon];
+  const btn = evtBtn();
+  const label = enabled ? "启用" : "暂停";
+  await withBusy(btn, `${label}中`, async () => {
+    try {
+      const r = await api("/api/monitors/batch-update", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids, enabled: Boolean(enabled) }),
+      });
+      const updated = Number(r.updated || 0);
+      const skipped = Number(r.skipped || 0);
+      const firstErr = skipped && r.errors?.[0]?.error ? `（${r.errors[0].error}）` : "";
+      toast(`已批量${label} ${updated} 个主页监控` + (skipped ? `，跳过 ${skipped} 个${firstErr}` : ""), skipped && !updated ? "err" : "ok", skipped ? 6000 : 3500);
+      await refreshMonitors();
+    } catch (e) { toast(`批量${label}失败:` + e.message, "err"); }
+  });
+}
+async function monBatchReplaceAccount() {
+  if (!selMon.size) return;
+  if (PLATFORM === "shipinhao") {
+    toast("视频号主页监控走本机微信通道，无需切换网页账号", "info");
+    return;
+  }
+  const ids = [...selMon];
+  const required = MONITOR_ACCOUNT_REQUIRED.includes(PLATFORM);
+  const list = monitorAccounts(PLATFORM);
+  if (required && !list.length) {
+    toast(`当前平台暂无可用的${PF_NAME[PLATFORM] || ""}账号，请先在「账号矩阵」中登录`, "err");
+    return;
+  }
+  const placeholder = required
+    ? `请选择新的${PF_NAME[PLATFORM] || ""}账号`
+    : "解绑账号（改为匿名抓取）";
+  const value = await new Promise(res => {
+    _uiResolve = res; _uiCancelVal = null;
+    _uiGetVal = () => {
+      const raw = $("bm-account")?.value || "";
+      if (!raw) {
+        if (required) uiEditorError("请先选择一个可用账号", "bm-account");
+        return { clear_account: true };
+      }
+      return { account_id: +raw };
+    };
+    $("ui-body").innerHTML = `
+      <div>
+        <label class="field" for="bm-account">为选中的 ${ids.length} 个主页作品监控更换抓取账号</label>
+        <select id="bm-account">${accOptions(list, placeholder, { preferCrawler: true })}</select>
+        <p class="field-help" style="margin-top:8px">更换后将按新账号执行后续轮询，已采作品与本地素材保持不变；若目标账号下已存在同一主页监控将自动跳过。</p>
+      </div>`;
+    if (required && list.length) {
+      const preferred = list.find(a => String(a.account_role || "hybrid").toLowerCase() !== "publish") || list[0];
+      $("bm-account").value = String(preferred.id);
+    }
+    enhanceSelect($("bm-account"));
+    _uiOpen("批量更换抓取账号", `将同时修改选中的 ${ids.length} 条主页作品监控的绑定账号。`, {
+      okText: "确认换号", icon: "i-user",
+      submit: payload => api("/api/monitors/batch-update", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids, ...payload }),
+      }),
+    });
+  });
+  if (value === null) return;
+  const updated = Number(value.updated || 0);
+  const skipped = Number(value.skipped || 0);
+  const firstErr = skipped && value.errors?.[0]?.error ? `（${value.errors[0].error}）` : "";
+  toast(`已为 ${updated} 个主页监控更换账号` + (skipped ? `，跳过 ${skipped} 个${firstErr}` : ""), skipped && !updated ? "err" : "ok", skipped ? 6000 : 3500);
+  await refreshMonitors();
+}
 async function monBatchDelete() {
   if (!selMon.size) return;
   const ids = [...selMon];
@@ -17147,7 +17953,7 @@ function monRow(t) {
     || Boolean(liveScan && ["queued", "running"].includes(liveScan.status));
   return `<tr${selected ? ' class="is-selected"' : ""}>
     <td class="task-check-cell"><label class="task-selection" title="选择此主页作品监控"><input type="checkbox" data-id="${t.id}" aria-label="选择主页作品监控 ${esc(plainLabel)}" onchange="monToggleOne(${t.id}, this.checked)"${selected ? " checked" : ""}></label></td>
-    <td><div class="user-cell">${t.avatar ? `<img class="avatar" src="${esc(safeMediaUrl(t.avatar))}" alt="" referrerpolicy="no-referrer">` : `<span class="wb-avatar-fallback" style="width:30px;height:30px;flex:0 0 30px;font-size:13px;border-radius:50%" aria-hidden="true">${esc((plainLabel || "监").replace(/^#/, "").slice(0, 1))}</span>`}<div><span title="${esc(plainLabel)}">${label}</span>${t.alias ? `<div class="alias-line" title="${esc(t.alias)}">${esc(t.alias)}</div>` : ""}${accTag}</div></div></td>
+    <td><div class="user-cell">${t.avatar ? `<img class="avatar" src="${esc(safeMediaUrl(t.avatar))}" alt="" referrerpolicy="no-referrer">` : `<span class="wb-avatar-fallback" style="width:30px;height:30px;flex:0 0 30px;font-size:13px;border-radius:50%" aria-hidden="true">${esc((plainLabel || "监").replace(/^#/, "").slice(0, 1))}</span>`}<div><span title="${esc(plainLabel)}">${label}</span>${t.alias ? `<div class="alias-line" title="${esc(t.alias)}">${esc(t.alias)}</div>` : ""}${accTag}${monitorNotifyRowBadge(t)}</div></div></td>
     <td>${metaChips(t)}</td>
     <td class="num"><button type="button" class="ghost sm monitor-record-link" data-monitor-records="${t.id}" onclick="showMonitorRecords(${t.id})">查看记录 <span>${t.content_count || 0}</span></button>
       ${t.content_count ? `<button type="button" class="ghost sm" onclick="openMediaLibrary('monitor',null,${t.id})" title="查看该监控的本地素材">任务素材</button>` : ""}</td>
@@ -17199,6 +18005,7 @@ function renderMonitorRows() {
   updateMonSelBar();
 }
 async function refreshMonitors() {
+  if (typeof initInlineMonitorNotifyEditors === "function") initInlineMonitorNotifyEditors();
   const isCurrent = beginViewRequest("monitors");
   let ts;
   try { ts = await api("/api/monitors?platform=" + PLATFORM); }
@@ -17518,8 +18325,8 @@ function updateCommentSelBar() {
 }
 async function commentBatchDelete() {
   if (!selComment.size) return;
-  if (!await uiConfirm({ title: "批量删除评论", message: `删除选中的 ${selComment.size} 条评论?`, okText: "删除", danger: true })) return;
-  try { const r = await api("/api/comments/batch-delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: [...selComment] }) }); toast(`已删除 ${r.deleted} 条评论`, "ok"); selComment.clear(); refreshComments(); }
+  if (!await uiConfirm({ title: "批量删除评论", message: `确认删除选中的 ${selComment.size} 条评论吗？已去重游标会保留，不会重复采集旧评论。`, okText: "删除", danger: true })) return;
+  try { const r = await api("/api/comments/batch-delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: [...selComment] }) }); toast(`已删除 ${r.deleted} 条评论（去重游标已保留）`, "ok"); selComment.clear(); refreshComments(); refreshWatches(); }
   catch (e) { toast("批量删除失败:" + e.message, "err"); }
 }
 
@@ -17871,10 +18678,9 @@ async function batchExtractFromModule(sourceKind, idsIterable) {
   const presets = TR_ALL_PRESETS.length
     ? TR_ALL_PRESETS
     : [
+        { id: "raw_verbatim", name: "纯原文逐字稿（不改写）" },
         { id: "clean_copy", name: "口播精校纯文案" },
         { id: "viral_breakdown", name: "爆款结构拆解" },
-        { id: "storyboard_script", name: "分镜逐字脚本表" },
-        { id: "cross_platform_rewrite", name: "跨平台二创改写" },
       ];
   const chosenPreset = await uiSelect({
     title: `批量提取文案与 AI 拆解（共 ${ids.length} 条）`,
@@ -18657,7 +19463,7 @@ async function manageTranscriptPresets() {
                 <button type="button" class="ghost sm" data-tp-edit="${idx}">编辑</button>
                 <button type="button" class="ghost sm danger" data-tp-del="${idx}">删除</button>
               </div>
-            </li>`).join("")}</ul>` : `<div class="mut" style="font-size:12px">还没有自定义预设；内置的 ${builtins.length} 套预设（精校文案 / 爆款拆解 / 分镜脚本 / 二创改写）可直接选用。</div>`}
+            </li>`).join("")}</ul>` : `<div class="mut" style="font-size:12px">还没有自定义预设；内置的 ${builtins.length} 套预设（纯原文逐字稿 / 精校文案 / 爆款拆解）可直接选用。</div>`}
         </div>
       </div>`;
     if (editingIndex >= 0 && working[editingIndex]) {
@@ -18935,7 +19741,7 @@ function danmakuWatchRow(w) {
   const selected = selDanmakuWatch.has(w.id);
   return '<tr' + (selected ? ' class="is-selected"' : '') + '>' +
     '<td class="task-check-cell"><label class="task-selection" title="选择此弹幕监控"><input type="checkbox" data-id="' + w.id + '" aria-label="选择弹幕监控 ' + base + '" onchange="danmakuWatchToggleOne(' + w.id + ', this.checked)"' + (selected ? ' checked' : '') + '></label></td>' +
-    '<td><div class="user-cell">' + avatar + '<div><span title="' + base + '">' + base + "</span>" + alias + accTag + scope + "</div></div></td>" +
+    '<td><div class="user-cell">' + avatar + '<div><span title="' + base + '">' + base + "</span>" + alias + accTag + scope + monitorNotifyRowBadge(w) + "</div></div></td>" +
     "<td>" + metaChips(w) + "</td>" +
     "<td>" + (w.kind === "video" ? "单条视频" : "账号作品") + ' · <span class="mut">' + source + "</span></td>" +
     `<td class="num"><button type="button" class="ghost sm monitor-record-link" data-danmaku-records="${w.id}" onclick="showWatchRecords('danmaku',${w.id})">查看记录 <span>${fmtNum(w.danmaku_count || 0)}</span></button></td>` +
@@ -19008,11 +19814,13 @@ async function addDanmakuWatch() {
           max_records_total: Math.max(0, +$("d-w-total-cap").value || 0),
           group_name: getMetaValue("d-w-group").trim(),
           tags: parseTags(getMetaValue("d-w-tags")),
+          ...readMonitorNotifyEditor("d-w-notify-cfg"),
         }),
       });
       ["d-w-url", "d-w-alias", "d-w-include", "d-w-exclude"].forEach(id => $(id).value = "");
       ["d-w-time-start", "d-w-time-end", "d-w-min-len", "d-w-max-len", "d-w-min-like", "d-w-scan-cap", "d-w-total-cap"].forEach(id => $(id).value = "0");
       setMetaValue("d-w-group", ""); setMetaValue("d-w-tags", "");
+      resetMonitorNotifyEditor("d-w-notify-cfg", "danmaku");
       resetDanmakuTargetState();
       $("d-w-msg").textContent = "已添加 ✓";
       toast("已开始监控弹幕", "ok");
@@ -19026,6 +19834,7 @@ async function addDanmakuWatch() {
   });
 }
 async function refreshDanmakuWatches() {
+  if (typeof initInlineMonitorNotifyEditors === "function") initInlineMonitorNotifyEditors();
   const isCurrent = beginViewRequest("danmaku-watches");
   if (!["douyin", "bilibili"].includes(PLATFORM)) {
     DANMAKU_WATCHES = [];
@@ -19081,6 +19890,7 @@ async function editDanmakuWatch(id) {
       min_like_count: Math.max(0, +$("edw-min-like").value || 0),
       max_records_per_scan: Math.max(0, +$("edw-scan-cap").value || 0),
       max_records_total: Math.max(0, +$("edw-total-cap").value || 0),
+      ...readMonitorNotifyEditor("edw-notify-cfg"),
     });
     $("ui-body").innerHTML = `
       <fieldset class="monitor-config-group"><legend>扫描范围</legend>
@@ -19110,7 +19920,11 @@ async function editDanmakuWatch(id) {
         </div>
         <div><label class="field" for="edw-include">包含关键词</label><input id="edw-include" value="${esc((item.include_keywords || []).join(","))}" placeholder="逗号分隔，命中任一项才保留"></div>
         <div><label class="field" for="edw-exclude">排除关键词</label><input id="edw-exclude" value="${esc((item.exclude_keywords || []).join(","))}" placeholder="逗号分隔，命中任一项则丢弃"></div>
+      </fieldset>
+      <fieldset class="monitor-config-group"><legend>通知渠道与推送内容</legend>
+        <div id="edw-notify-cfg"></div>
       </fieldset>`;
+    mountMonitorNotifyEditor("edw-notify-cfg", "danmaku", item);
     setupMonitorInterval("edw-interval", item.interval_seconds || 0, true);
     ["edw-interval", "edw-recent", "edw-days", "edw-depth", "edw-probe"].forEach(key => {
       const el = $(key); if (el) enhanceSelect(el);
@@ -19319,14 +20133,74 @@ async function clearDanmaku() {
 
 // ─── 评论监控(独立) ───
 const SRC = { public: "公开", creator: "创作中心" };
+let _WATCH_BATCH_MODE = false;
+function _formatCommentAgeBadge(mins) {
+  const m = Number(mins || 0);
+  if (!Number.isFinite(m) || m <= 0) return "";
+  if (m % 1440 === 0) return `${m / 1440}天内`;
+  if (m % 60 === 0) return `${m / 60}小时内`;
+  return `${m}分钟内`;
+}
+function _watchFilterSummaryHtml(w) {
+  const parts = [];
+  if (w.baseline_only) parts.push("首扫基线");
+  const ageText = _formatCommentAgeBadge(w.max_comment_age_minutes);
+  if (ageText) parts.push(ageText);
+  if (w.comment_scope === "top_only") parts.push("仅主评");
+  else if (w.comment_scope === "reply_only") parts.push("仅回复");
+  if (w.exclude_author_self) parts.push("排作者");
+  const inc = Array.isArray(w.include_keywords) ? w.include_keywords : [];
+  const exc = Array.isArray(w.exclude_keywords) ? w.exclude_keywords : [];
+  if (inc.length) parts.push(`含词(${inc.length})`);
+  if (exc.length) parts.push(`排词(${exc.length})`);
+  if (!parts.length) return "";
+  const fullTip = [
+    w.baseline_only ? "首次扫描仅建立基线" : "",
+    ageText ? `仅保留发表于 ${ageText} 的评论` : "",
+    w.comment_scope === "top_only" ? "仅采集一级主评论" : (w.comment_scope === "reply_only" ? "仅采集二级回复" : ""),
+    w.exclude_author_self ? "排除作者本人评论/回复" : "",
+    inc.length ? `包含关键词：${inc.join("、")}` : "",
+    exc.length ? `排除关键词：${exc.join("、")}` : "",
+  ].filter(Boolean).join(" · ");
+  return `<div class="mut" style="font-size:11px;margin-top:2px" title="${esc(fullTip)}">过滤：${esc(parts.join(" · "))}</div>`;
+}
+function toggleWatchBatchMode(force) {
+  _WATCH_BATCH_MODE = typeof force === "boolean" ? force : !_WATCH_BATCH_MODE;
+  const singleWrap = $("w-single-wrap"), batchWrap = $("w-batch-wrap"), btn = $("w-batch-toggle");
+  const aliasInput = $("w-alias"), feedback = $("w-url-feedback");
+  if (singleWrap) singleWrap.hidden = _WATCH_BATCH_MODE;
+  if (batchWrap) batchWrap.hidden = !_WATCH_BATCH_MODE;
+  if (btn) {
+    btn.classList.toggle("is-active", _WATCH_BATCH_MODE);
+    const label = btn.querySelector("span");
+    if (label) label.textContent = _WATCH_BATCH_MODE ? "返回单条输入" : "多行批量导入";
+  }
+  if (aliasInput) {
+    aliasInput.disabled = _WATCH_BATCH_MODE;
+    if (_WATCH_BATCH_MODE) aliasInput.value = "";
+    aliasInput.placeholder = _WATCH_BATCH_MODE ? "批量导入时跳过管理别名" : "如：618活动评论";
+  }
+  if (feedback) {
+    feedback.textContent = _WATCH_BATCH_MODE
+      ? "每行一条链接、分享文案或 ID（最多 100 条），共用下方账号、频率、过滤与通知配置，重复项自动跳过"
+      : "支持完整分享文案、作品链接、创作者主页、平台短链或 ID";
+  }
+  if (_WATCH_BATCH_MODE) $("w-urls-batch")?.focus();
+  else $("w-url")?.focus();
+}
+function _readWatchFilterForm() {
+  return {
+    baseline_only: ($("w-baseline-only")?.value || "0") === "1",
+    max_comment_age_minutes: Math.max(0, +($("w-max-age")?.value || 0) || 0),
+    comment_scope: $("w-comment-scope")?.value || "all",
+    exclude_author_self: Boolean($("w-exclude-author")?.checked),
+    include_keywords: parseDanmakuKeywords($("w-include-keywords")?.value || ""),
+    exclude_keywords: parseDanmakuKeywords($("w-exclude-keywords")?.value || ""),
+  };
+}
 async function addWatch() {
   const btn = evtBtn() || document.querySelector('button[onclick="addWatch()"]');
   if (btn?.disabled) return;
-  await withBusy(btn, "识别中", async () => {
-  const normalizedTarget = await normalizeWatchTarget(null, { quiet: true, toastErrors: true });
-  if (normalizedTarget === null) return;
-  const url_or_id = $("w-url").value.trim();
-  if (!url_or_id) { toast("请粘贴作品链接 / 账号主页 / ID", "err"); return; }
   const kind = $("w-kind").value;
   const mode = PLATFORM === "douyin" && kind !== "video" ? $("w-mode").value : "public";
   if (mode === "creator" && !$("w-acc").value) {
@@ -19338,6 +20212,67 @@ async function addWatch() {
     if (!available.length) { toast("请先在「账号矩阵」里完成" + platformName + "登录", "err"); switchTab("accounts"); return; }
     toast(platformName + "评论监控必须选择一个已登录账号", "err"); return;
   }
+  let intervalSeconds;
+  try { intervalSeconds = monitorIntervalSeconds("w-interval"); }
+  catch (e) { toast(e.message, "err"); return; }
+  const filterFields = _readWatchFilterForm();
+
+  if (_WATCH_BATCH_MODE) {
+    const rawLines = [...new Set(
+      ($("w-urls-batch")?.value || "").split(/\r?\n/).map(s => s.trim()).filter(Boolean)
+    )];
+    if (!rawLines.length) {
+      toast("请在文本框内每行粘贴一个作品链接、主页链接或 ID", "err");
+      $("w-urls-batch")?.focus();
+      return;
+    }
+    if (rawLines.length > 100) {
+      toast(`单次批量导入最多 100 条（当前 ${rawLines.length} 条），请分批提交`, "err");
+      return;
+    }
+    $("w-msg").textContent = `正在批量解析 ${rawLines.length} 条目标…`;
+    await withBusy(btn, "批量导入中", async () => {
+      try {
+        const r = await api("/api/comment-watches/batch", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            url_or_ids: rawLines,
+            platform: PLATFORM, kind, mode,
+            account_id: PLATFORM === "shipinhao" ? null : ($("w-acc").value ? +$("w-acc").value : null),
+            interval_seconds: intervalSeconds,
+            recent_works: kind === "video" ? 0 : +$("w-recent").value,
+            recent_days: kind === "video" ? 0 : +$("w-days").value,
+            max_scrolls: +$("w-depth").value,
+            ...filterFields,
+            group_name: getMetaValue("w-group").trim(),
+            tags: parseTags(getMetaValue("w-tags")),
+            ...readMonitorNotifyEditor("w-notify-cfg"),
+          }),
+        });
+        const created = Number(r.created || 0);
+        const dup = Number(r.skipped_duplicate || 0);
+        const failed = Number(r.failed || 0);
+        const failedInputs = Array.isArray(r.errors) ? r.errors.map(e => e.input).filter(Boolean) : [];
+        if ($("w-urls-batch")) $("w-urls-batch").value = failed > 0 ? failedInputs.join("\n") : "";
+        const summary = `新增 ${created} 条` + (dup ? `，跳过重复 ${dup} 条` : "") + (failed ? `，失败 ${failed} 条` : "");
+        $("w-msg").textContent = summary;
+        const firstErr = failed > 0 && r.errors?.[0]?.error ? `（首个失败原因：${r.errors[0].error}）` : "";
+        toast(`批量导入完成：${summary}${firstErr}`, failed && !created ? "err" : (failed ? "info" : "ok"), failed ? 7000 : 4000);
+        if (created > 0) globalThis.CreatorHubWorkbench?.completed?.("comments");
+      } catch (e) {
+        $("w-msg").textContent = "批量导入失败: " + e.message;
+        toast("批量导入失败:" + e.message, "err");
+      }
+      refreshWatches();
+    });
+    return;
+  }
+
+  await withBusy(btn, "识别中", async () => {
+  const normalizedTarget = await normalizeWatchTarget(null, { quiet: true, toastErrors: true });
+  if (normalizedTarget === null) return;
+  const url_or_id = $("w-url").value.trim();
+  if (!url_or_id) { toast("请粘贴作品链接 / 账号主页 / ID", "err"); return; }
   $("w-msg").textContent = "解析中…";
   await withBusy(btn, "解析中", async () => {
     try {
@@ -19347,16 +20282,19 @@ async function addWatch() {
           url_or_id, platform: PLATFORM, kind,
           mode,
           account_id: PLATFORM === "shipinhao" ? null : ($("w-acc").value ? +$("w-acc").value : null),
-          interval_seconds: monitorIntervalSeconds("w-interval"),
+          interval_seconds: intervalSeconds,
           recent_works: kind === "video" ? 0 : +$("w-recent").value,
           recent_days: kind === "video" ? 0 : +$("w-days").value,
           max_scrolls: +$("w-depth").value,
+          ...filterFields,
           alias: $("w-alias").value.trim(), group_name: getMetaValue("w-group").trim(),
           tags: parseTags(getMetaValue("w-tags")),
+          ...readMonitorNotifyEditor("w-notify-cfg"),
         }),
       });
       ["w-url", "w-alias"].forEach(id => $(id).value = "");
       setMetaValue("w-group", ""); setMetaValue("w-tags", "");
+      resetMonitorNotifyEditor("w-notify-cfg", "comment");
       resetWatchTargetState();
       $("w-msg").textContent = "已添加 ✓"; toast("已开始监控评论", "ok");
       globalThis.CreatorHubWorkbench?.completed?.("comments");
@@ -19414,6 +20352,81 @@ function updateWatchSelBar() {
   const sa = $("watch-selall");
   if (sa) { sa.checked = allSel; sa.indeterminate = selectedInView > 0 && !allSel; sa.disabled = ids.length === 0; }
 }
+async function watchBatchToggle(enabled) {
+  if (!selWatch.size) return;
+  const ids = [...selWatch];
+  const btn = evtBtn();
+  const label = enabled ? "启用" : "暂停";
+  await withBusy(btn, `${label}中`, async () => {
+    try {
+      const r = await api("/api/comment-watches/batch-update", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids, enabled: Boolean(enabled) }),
+      });
+      const updated = Number(r.updated || 0);
+      const skipped = Number(r.skipped || 0);
+      const firstErr = skipped && r.errors?.[0]?.error ? `（${r.errors[0].error}）` : "";
+      toast(`已批量${label} ${updated} 个评论监控` + (skipped ? `，跳过 ${skipped} 个${firstErr}` : ""), skipped && !updated ? "err" : "ok", skipped ? 6000 : 3500);
+      await refreshWatches();
+    } catch (e) { toast(`批量${label}失败:` + e.message, "err"); }
+  });
+}
+async function watchBatchReplaceAccount() {
+  if (!selWatch.size) return;
+  if (PLATFORM === "shipinhao") {
+    toast("视频号评论监控走本机微信通道，无需切换网页账号", "info");
+    return;
+  }
+  const ids = [...selWatch];
+  const selectedRows = WATCHES.filter(w => selWatch.has(w.id));
+  const hasCreator = selectedRows.some(w => w.mode === "creator");
+  const allCreator = selectedRows.length > 0 && selectedRows.every(w => w.mode === "creator");
+  const required = WATCH_ACCOUNT_REQUIRED.includes(PLATFORM) || hasCreator;
+  const allActive = ACCOUNTS.filter(a => a.platform === PLATFORM && a.status === "active"
+    && (!WATCH_ACCOUNT_REQUIRED.includes(PLATFORM) || a.has_storage || a.has_creator));
+  const list = allCreator
+    ? allActive.filter(a => a.has_creator)
+    : _preferCrawlAccounts(allActive.filter(a => hasCreator || String(a.account_role || "hybrid").toLowerCase() !== "publish"));
+  if (required && !list.length) {
+    toast(`当前平台暂无可用的${allCreator ? "创作者" : "采集/混合"}账号，请先在「账号矩阵」中登录`, "err");
+    return;
+  }
+  const placeholder = required
+    ? `请选择新的${PF_NAME[PLATFORM] || ""}账号`
+    : "解绑账号（改为匿名公开抓取）";
+  const value = await new Promise(res => {
+    _uiResolve = res; _uiCancelVal = null;
+    _uiGetVal = () => {
+      const raw = $("bw-account")?.value || "";
+      if (!raw) {
+        if (required) uiEditorError("请先选择一个可用账号", "bw-account");
+        return { clear_account: true };
+      }
+      return { account_id: +raw };
+    };
+    $("ui-body").innerHTML = `
+      <div>
+        <label class="field" for="bw-account">为选中的 ${ids.length} 个评论监控更换抓取账号</label>
+        <select id="bw-account">${accOptions(list, placeholder, { preferCrawler: !allCreator })}</select>
+        <p class="field-help" style="margin-top:8px">更换后将立即按新账号执行后续轮询，历史评论记录与去重游标完整保留。</p>
+      </div>`;
+    if (required && list.length) $("bw-account").value = String(list[0].id);
+    enhanceSelect($("bw-account"));
+    _uiOpen("批量更换抓取账号", `将同时修改选中的 ${ids.length} 条评论监控的绑定账号。`, {
+      okText: "确认换号", icon: "i-user",
+      submit: payload => api("/api/comment-watches/batch-update", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids, ...payload }),
+      }),
+    });
+  });
+  if (value === null) return;
+  const updated = Number(value.updated || 0);
+  const skipped = Number(value.skipped || 0);
+  const firstErr = skipped && value.errors?.[0]?.error ? `（${value.errors[0].error}）` : "";
+  toast(`已为 ${updated} 个评论监控更换账号` + (skipped ? `，跳过 ${skipped} 个${firstErr}` : ""), skipped && !updated ? "err" : "ok", skipped ? 6000 : 3500);
+  await refreshWatches();
+}
 async function watchBatchDelete() {
   if (!selWatch.size) return;
   const ids = [...selWatch];
@@ -19446,7 +20459,7 @@ function watchRow(w) {
   const selected = selWatch.has(w.id);
   return `<tr${selected ? ' class="is-selected"' : ""}>
     <td class="task-check-cell"><label class="task-selection" title="选择此评论监控"><input type="checkbox" data-id="${w.id}" aria-label="选择评论监控 ${base}" onchange="watchToggleOne(${w.id}, this.checked)"${selected ? " checked" : ""}></label></td>
-    <td><div class="user-cell">${w.avatar ? `<img class="avatar" src="${esc(safeMediaUrl(w.avatar))}" referrerpolicy="no-referrer">` : `<span class="wb-avatar-fallback" style="width:30px;height:30px;flex:0 0 30px;font-size:13px;border-radius:50%" aria-hidden="true">${esc((watchBaseName(w) || "评").slice(0, 1))}</span>`}<div><span title="${base}">${base}</span>${w.alias ? `<div class="alias-line" title="${esc(w.alias)}">${esc(w.alias)}</div>` : ""}${accTag}</div></div></td>
+    <td><div class="user-cell">${w.avatar ? `<img class="avatar" src="${esc(safeMediaUrl(w.avatar))}" referrerpolicy="no-referrer">` : `<span class="wb-avatar-fallback" style="width:30px;height:30px;flex:0 0 30px;font-size:13px;border-radius:50%" aria-hidden="true">${esc((watchBaseName(w) || "评").slice(0, 1))}</span>`}<div><span title="${base}">${base}</span>${w.alias ? `<div class="alias-line" title="${esc(w.alias)}">${esc(w.alias)}</div>` : ""}${accTag}${_watchFilterSummaryHtml(w)}${monitorNotifyRowBadge(w)}</div></div></td>
     <td>${metaChips(w)}</td>
     <td>${kindLabel} · <span class="mut">${srcLabel}</span></td>
     <td class="num"><button type="button" class="ghost sm monitor-record-link" data-comment-records="${w.id}" onclick="showWatchRecords('comment',${w.id})">查看记录 <span>${fmtNum(w.comment_count || 0)}</span></button></td>
@@ -19481,6 +20494,7 @@ function renderWatchRows() {
   updateWatchSelBar();
 }
 async function refreshWatches() {
+  if (typeof initInlineMonitorNotifyEditors === "function") initInlineMonitorNotifyEditors();
   const isCurrent = beginViewRequest("watches");
   const ws = await api("/api/comment-watches?platform=" + PLATFORM);
   if (!isCurrent()) return;
@@ -19514,6 +20528,11 @@ async function editWatchMeta(id) {
     [0, "跟随全局设置"], [3, "浅层抓取"], [6, "标准抓取"],
     [12, "深度抓取"], [20, "最大抓取"],
   ]);
+  const ageOptions = numericSelectOptions(item.max_comment_age_minutes || 0, [
+    [0, "不限时间"], [15, "仅保留 15 分钟内"], [30, "仅保留 30 分钟内"],
+    [60, "仅保留 1 小时内"], [180, "仅保留 3 小时内"], [360, "仅保留 6 小时内"],
+    [1440, "仅保留 24 小时内"], [4320, "仅保留 3 天内"], [10080, "仅保留 7 天内"],
+  ], " 分钟内");
   const value = await new Promise(res => {
     _uiResolve = res; _uiCancelVal = null;
     _uiGetVal = () => ({
@@ -19528,6 +20547,13 @@ async function editWatchMeta(id) {
       recent_works: $("ew-recent") ? +$("ew-recent").value : item.recent_works || 0,
       recent_days: $("ew-days") ? +$("ew-days").value : item.recent_days || 0,
       max_scrolls: $("ew-depth") ? +$("ew-depth").value : item.max_scrolls || 0,
+      baseline_only: ($("ew-baseline-only")?.value || "0") === "1",
+      max_comment_age_minutes: Math.max(0, +($("ew-max-age")?.value || 0) || 0),
+      comment_scope: $("ew-comment-scope")?.value || "all",
+      exclude_author_self: Boolean($("ew-exclude-author")?.checked),
+      include_keywords: parseDanmakuKeywords($("ew-include-keywords")?.value || ""),
+      exclude_keywords: parseDanmakuKeywords($("ew-exclude-keywords")?.value || ""),
+      ...readMonitorNotifyEditor("ew-notify-cfg"),
     });
     $("ui-body").innerHTML = `
       <fieldset class="monitor-config-group">
@@ -19556,7 +20582,33 @@ async function editWatchMeta(id) {
         </div>` : ""}
         ${item.platform === "xhs" ? "" : `<div><label class="field" for="ew-depth">评论区抓取深度</label>
           <select id="ew-depth">${depthOptions}</select></div>`}
+      </fieldset>
+      <fieldset class="monitor-config-group">
+        <legend>评论过滤与基线策略</legend>
+        <div class="form-grid cols-auto">
+          <div><label class="field" for="ew-baseline-only">首次扫描策略</label>
+            <select id="ew-baseline-only"><option value="0">入库历史评论（默认）</option><option value="1">仅建立基线（不入库旧评）</option></select></div>
+          <div><label class="field" for="ew-max-age">评论发表时效</label>
+            <select id="ew-max-age">${ageOptions}</select></div>
+          <div><label class="field" for="ew-comment-scope">评论层级</label>
+            <select id="ew-comment-scope"><option value="all">全部（主评 + 回复）</option><option value="top_only">仅一级主评论</option><option value="reply_only">仅二级回复</option></select></div>
+        </div>
+        <label class="switch-row" for="ew-exclude-author" style="margin:10px 0">
+          <input type="checkbox" id="ew-exclude-author"${item.exclude_author_self ? " checked" : ""}>
+          <span class="switch-copy"><b>排除作者本人评论/回复</b><span>自动忽略创作者自己在评论区发表的评论或回复。</span></span>
+        </label>
+        <div class="row">
+          <div><label class="field" for="ew-include-keywords">必须包含关键词</label>
+            <input id="ew-include-keywords" maxlength="600" value="${esc((item.include_keywords || []).join(", "))}" placeholder="逗号分隔，命中任一项才保留"></div>
+          <div><label class="field" for="ew-exclude-keywords">排除关键词</label>
+            <input id="ew-exclude-keywords" maxlength="600" value="${esc((item.exclude_keywords || []).join(", "))}" placeholder="逗号分隔，命中任一项则忽略"></div>
+        </div>
+      </fieldset>
+      <fieldset class="monitor-config-group">
+        <legend>通知渠道与推送内容</legend>
+        <div id="ew-notify-cfg"></div>
       </fieldset>`;
+    mountMonitorNotifyEditor("ew-notify-cfg", "comment", item);
     enhanceMetaControl($("ew-group"), "group"); enhanceMetaControl($("ew-tags"), "tags");
     setMetaValue("ew-group", item.group_name || ""); setMetaValue("ew-tags", itemTags(item).join(","));
     setupMonitorInterval("ew-interval", item.interval_seconds || 600);
@@ -19577,7 +20629,11 @@ async function editWatchMeta(id) {
     if ($("ew-recent")) $("ew-recent").value = String(item.recent_works || 0);
     if ($("ew-days")) $("ew-days").value = String(item.recent_days || 0);
     if ($("ew-depth")) $("ew-depth").value = String(item.max_scrolls || 0);
-    ["ew-interval", "ew-account", "ew-mode", "ew-recent", "ew-days", "ew-depth"]
+    if ($("ew-baseline-only")) $("ew-baseline-only").value = item.baseline_only ? "1" : "0";
+    if ($("ew-max-age")) $("ew-max-age").value = String(item.max_comment_age_minutes || 0);
+    if ($("ew-comment-scope")) $("ew-comment-scope").value = item.comment_scope || "all";
+    ["ew-interval", "ew-account", "ew-mode", "ew-recent", "ew-days", "ew-depth",
+      "ew-baseline-only", "ew-max-age", "ew-comment-scope"]
       .forEach(key => { const el = $(key); if (el) enhanceSelect(el); });
     _uiOpen("编辑评论监控", "监控对象保持不变。更换作品或创作者，请新建评论监控。", {
       okText: "保存修改", wide: true, icon: "i-msg",
@@ -19736,13 +20792,31 @@ async function refreshComments(resetPage = false) {
   updateCommentSelBar(); renderCommentPager(meta);
 }
 async function delComment(id) {
-  if (!await uiConfirm({ title: "删除评论记录", message: "确认删除这条评论记录吗？", okText: "删除", danger: true })) return;
-  try { await api("/api/comments/" + id, { method: "DELETE" }); toast("评论记录已删除", "ok"); selComment.delete(id); refreshComments(); }
+  if (!await uiConfirm({ title: "删除评论记录", message: "确认删除这条评论记录吗？已去重游标会保留，不会重复采集旧评论。", okText: "删除", danger: true })) return;
+  try { await api("/api/comments/" + id, { method: "DELETE" }); toast("评论记录已删除", "ok"); selComment.delete(id); refreshComments(); refreshWatches(); }
   catch (e) { toast("删除失败:" + e.message, "err"); }
 }
 async function clearComments() {
-  if (!await uiConfirm({ title: "清空评论", message: "清空所有评论记录?", okText: "清空", danger: true })) return;
-  try { const r = await api("/api/comments", { method: "DELETE" }); toast(`已清空 ${r.deleted} 条评论`, "ok"); refreshComments(); }
+  const pfName = (typeof PF_NAME !== "undefined" && PF_NAME[PLATFORM]) || PLATFORM;
+  const scopedWatch = COMMENT_SRC ? watchById(Number(COMMENT_SRC)) : null;
+  const scopeLabel = scopedWatch
+    ? `监控「${watchBaseName(scopedWatch)}」的评论记录`
+    : `当前平台（${pfName}）的全部评论记录`;
+  if (!await uiConfirm({
+    title: "清空评论记录",
+    message: `确认清空${scopeLabel}吗？其他平台的数据不受影响；已去重游标会自动保留，清空后不会重复采集或重推旧评论。`,
+    okText: "清空",
+    danger: true,
+  })) return;
+  try {
+    const params = new URLSearchParams({ platform: PLATFORM });
+    if (COMMENT_SRC && /^\d+$/.test(String(COMMENT_SRC))) params.set("watch_id", String(COMMENT_SRC));
+    const r = await api("/api/comments?" + params.toString(), { method: "DELETE" });
+    selComment.clear();
+    toast(`已清空 ${r.deleted} 条评论（去重游标已保留）`, "ok");
+    refreshComments(true);
+    refreshWatches();
+  }
   catch (e) { toast("清空失败:" + e.message, "err"); }
 }
 
@@ -24056,7 +25130,7 @@ GLOBAL_MODE = (() => { try { const g = localStorage.getItem("dym-global"); retur
 if ($("queue-platform") && GLOBAL_MODE) $("queue-platform").value = "all";
 
 // restore last-selected section (default: 总览);旧版四个独立页已并入「账号管理」
-const VALID_TABS = ["overview", "agent", "media-hub", "remix-studio", "accounts", "risk-control", "queue", "feed-collections", "collections", "monitors", "comments", "danmaku", "hub", "growth-monitor", "tiktok-tools", "youtube-tools", "publish", "autocomment", "share-download", "notifications", "settings"];
+const VALID_TABS = ["overview", "agent", "media-hub", "accounts", "risk-control", "queue", "feed-collections", "collections", "monitors", "comments", "danmaku", "hub", "growth-monitor", "tiktok-tools", "youtube-tools", "publish", "autocomment", "share-download", "link-convert", "notifications", "settings"];
 const LEGACY_HUB_TABS = ["myworks", "following", "fans", "dm"];
 switchTab((() => {
   try {
@@ -24069,6 +25143,7 @@ switchTab((() => {
           return VALID_TABS.includes(t) ? t : "overview";
         })();
     if (GLOBAL_MODE && SINGLE_PF_ONLY_TABS.includes(candidate)) return "overview";
+    if (candidate === "link-convert" && !["xhs", "rednote"].includes(PLATFORM)) return "overview";
     return candidate;
   } catch (e) { return "overview"; }
 })());
@@ -24085,6 +25160,7 @@ for (const id of ["col-keywords", "t-url"]) {
 updateTaskSummary();
 setupMonitorInterval("w-interval", 600);
 setupMonitorInterval("d-w-interval", 0, true);
+if (typeof initInlineMonitorNotifyEditors === "function") initInlineMonitorNotifyEditors();
 onTypeChange(); bindPubFilePicker(); onPubType(); populateWatchAccount(); applyDanmakuForm(); resetAcReviewDefaultForPlatform(PLATFORM); onAcMode(); if (CURRENT_TAB !== "settings") loadSettings({ full: false, quiet: true }); refreshAccounts({ quiet: true }); refreshNavBadges({ quiet: true }); window.CreatorHubProgress?.start?.(); if (CURRENT_TAB === "accounts") { refreshTaskQueueBadge({ quiet: true }); POLL_TIMER = setTimeout(loop, POLL_DELAY); } else { loop(); }
 enhanceAllSelects();   // 把所有原生 <select> 升级为美化下拉
 if (typeof syncShareHistoryPlatformControl === "function") syncShareHistoryPlatformControl();
@@ -24204,7 +25280,6 @@ window.CreatorHubBridge = {
       overview: [refreshOverviewSummary, refreshOverviewChart, refreshTaskQueueBadge, () => window.dispatchEvent(new Event("creatorhub:matrix:refresh"))],
       agent: [() => window.dispatchEvent(new Event("creatorhub:assistant:refresh"))],
       "media-hub": [() => window.dispatchEvent(new Event("creatorhub:matrix:refresh"))],
-      "remix-studio": [() => window.dispatchEvent(new Event("creatorhub:remix:refresh"))],
       accounts: [refreshAccounts, refreshBrowserRuntimes, refreshProxies, () => window.dispatchEvent(new Event("creatorhub:matrix:refresh"))],
       monitors: [refreshMonitors, refreshContents], comments: [refreshWatches, refreshComments],
       danmaku: [refreshDanmakuWatches, refreshDanmaku], collections: [refreshCollections],
